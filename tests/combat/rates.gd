@@ -127,6 +127,7 @@ func wall():
 
 func run():
 	await wall()
+	cleanup_checks()
 	for hz in [30,60,120]:
 		var cuts = chain(hz,false)
 		check(cuts == chain(hz,true),"chain parity")
@@ -139,3 +140,27 @@ func run():
 	m.free()
 	print("Rate failures ",failures)
 	quit(int(failures > 0))
+
+func cleanup_checks():
+	setup(true)
+	for i in 8:
+		fx._shower(Vector3.ZERO,Vector3.UP,19,Color.WHITE)
+	check(fx.sparks.size() == 48 and fx.spare.is_empty(),"bounded effects")
+	fx._process(0.3)
+	check(fx.sparks.is_empty() and fx.spare.size() == 48,"pool return")
+	m.act(hero,"light")
+	for i in 10: tick(60)
+	check(m.act(hero,"heavy"),"queued before interruption")
+	m.stagger(hero,0.45)
+	for i in 60: tick(60)
+	check(log_events.size() == 1 and hero.queued == "" and fx.views[hero].trail.is_empty(),"cancel buffered heavy")
+	setup(true)
+	foe.hp = 1
+	m.act(hero,"light")
+	for i in 10: tick(60)
+	check(m.finished and fx.views.is_empty() and cues == 1,"victory cleanup")
+	setup(true)
+	hero.hp = 1
+	foe.power = 50
+	m.resolve(foe,hero)
+	check(fx.views.is_empty() and cues == 1,"death cleanup")
