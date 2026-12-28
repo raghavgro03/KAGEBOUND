@@ -64,6 +64,9 @@ func _ready():
 		cap.rotation.z = i*.014
 	lanterns(ink)
 	fx.set_quality(0)
+	if "--costs" in OS.get_cmdline_user_args():
+		feature_costs()
+		return
 	if "--bench" in OS.get_cmdline_user_args():
 		benchmark()
 
@@ -147,3 +150,47 @@ func save_frame(label: String):
 	var result := frame.save_png(path)
 	assert(result == OK)
 	print(ProjectSettings.globalize_path(path))
+
+# Wall-clock cost of removing one feature from a fixed, rainy HDR shoreline.
+# Keep this separate from the original four-tier clock-sky benchmark.
+func feature_costs():
+	fx.day_seconds = 0
+	fx.golden_hour(0)
+	fx.set_weather(1)
+	fx._process(5)
+	var flat := StandardMaterial3D.new()
+	flat.albedo_color = Color("435b51")
+	var rocks := []
+	var water
+	for child in get_children():
+		if child is MeshInstance3D:
+			if child.material_override == fx.surfaces.terrain:
+				rocks.append(child)
+			if child.material_override == fx.surfaces.water:
+				water = child
+	for q in [0,2]:
+		fx.set_quality(q)
+		for feature in ["full","grass","rain","shadows","bloom","water","terrain","fog","reflections","repeat"]:
+			for patch in fx.patches:
+				patch.visible = feature != "grass"
+			fx.rain.visible = feature != "rain"
+			fx.sun.shadow_enabled = q > 0 and feature != "shadows"
+			fx.env.glow_enabled = q >= 2 and feature != "bloom"
+			fx.env.fog_enabled = feature != "fog"
+			fx.env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if feature == "reflections" else Environment.REFLECTION_SOURCE_SKY
+			water.material_override = flat if feature == "water" else fx.surfaces.water
+			for rock in rocks:
+				rock.material_override = flat if feature == "terrain" else fx.surfaces.terrain
+			for i in 5:
+				await RenderingServer.frame_post_draw
+			var samples := []
+			var t := Time.get_ticks_usec()
+			for i in 11:
+				await RenderingServer.frame_post_draw
+				var now := Time.get_ticks_usec()
+				samples.append((now-t)*.001)
+				t = now
+			samples.sort()
+			print("COST ",q," ",feature," ",samples[5]," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	print("PASS costs")
+	get_tree().quit()

@@ -16,6 +16,8 @@ func install(gfx) -> void:
 	sky_material.set_shader_parameter("panorama", load("res://assets/graphics/forest_slope_1k.hdr"))
 	sky_material.set_shader_parameter("azimuth", AZIMUTH)
 	var env: Environment = gfx.env
+	# Keep the reflection allocation stable during quality changes and scene exit.
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky.sky_material = sky_material
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if forward else Sky.PROCESS_MODE_QUALITY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -38,11 +40,10 @@ func install(gfx) -> void:
 	update(gfx)
 
 func configure(gfx) -> void:
-	gfx.env.sky.radiance_size = Sky.RADIANCE_SIZE_64 if gfx.quality == 0 else Sky.RADIANCE_SIZE_128
-	gfx.env.ssao_enabled = forward and gfx.quality >= 2
-	gfx.env.glow_enabled = gfx.quality >= 2
+	gfx.env.ssao_enabled = forward and gfx.screen_level >= 2
+	gfx.env.glow_enabled = gfx.screen_level >= 2
 	gfx.env.glow_intensity = .14
-	gfx.sun.light_angular_distance = .45 if forward and gfx.quality >= 2 else 0.0
+	gfx.sun.light_angular_distance = .35 if forward and gfx.shadow_level >= 2 else 0.0
 
 func update(gfx) -> void:
 	var wet: float = gfx.weather

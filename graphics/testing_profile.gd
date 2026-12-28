@@ -16,3 +16,12 @@ func focus(distance_m: float, enabled: bool) -> void:
 	var host := get_parent()
 	set_combat_active(not host.has_method("start_duel") or host.get("fight") != null)
 	set_focus(distance_m, enabled)
+
+func bind(camera: Camera3D, key: DirectionalLight3D) -> void:
+	# Adopt the scene-owned environment. Preserve the same object for all cameras.
+	var world_env := camera.get_world_3d().environment
+	if world_env and not cinematic:
+		env = world_env
+	elif camera.environment and not cinematic:
+		env = camera.environment
+	super(camera,key)

@@ -8,7 +8,7 @@ func plant(points: Array[Transform3D], material: Material) -> void:
 		var side := Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 3)
 		var base := side * 0.085
 		for v in [-1, 1, 0]:
-			blades.set_normal(Vector3.UP)
+			blades.set_normal((Vector3.UP + side.cross(Vector3.UP) * .52).normalized())
 			blades.set_uv(Vector2(0, int(v == 0)))
 			blades.add_vertex(base + (side * 0.035 * v if v else Vector3.UP * 0.46 + side * 0.13))
 	multimesh = MultiMesh.new()
@@ -23,4 +23,4 @@ func plant(points: Array[Transform3D], material: Material) -> void:
 
 func configure(level: int) -> void:
 	visibility_range_end = [16, 26, 42, 65][level]
-	multimesh.visible_instance_count = int(multimesh.instance_count * [0.25, 0.5, 0.8, 1.0][level])
+	multimesh.visible_instance_count = int(multimesh.instance_count * [0.18, 0.42, 0.72, 1.0][level])

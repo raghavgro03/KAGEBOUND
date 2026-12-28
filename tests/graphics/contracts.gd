@@ -22,6 +22,28 @@ func run():
 		gfx.set_quality(tier)
 		assert(lamp.shadow_enabled == (tier > 0))
 		assert(batch.visibility_range_end == [16,26,42][tier])
+	gfx.set_budgets(0,1,2,0)
+	gfx.set_quality(0)
+	assert(batch.visibility_range_end == 16 and gfx.rain.amount == 240)
+	assert(lamp.shadow_enabled and not gfx.env.glow_enabled)
+	gfx.set_budgets()
+	assert(not lamp.shadow_enabled)
+	var other = preload("res://graphics/graphics_manager.gd").new()
+	assert(other.surfaces.water != gfx.surfaces.water)
+	assert(other.surfaces.water.shader == gfx.surfaces.water.shader)
+	other.free()
+	for i in 8:
+		var temp = gfx.tree_material(Color.WHITE)
+		temp = null
+	gfx.apply_wind()
+	assert(gfx.crowns.size() == 1)
+	gfx.set_combat_active(true)
+	assert(not gfx.set_focus(3))
+	gfx.set_combat_active(false)
+	for file in DirAccess.get_files_at("res://shaders"):
+		if file.ends_with(".gdshader"):
+			var shader = load("res://shaders/" + file)
+			assert(shader.get_rid().is_valid())
 	for id in 9:
 		gfx.golden_hour(id)
 		assert(gfx.cinematic.region == id)

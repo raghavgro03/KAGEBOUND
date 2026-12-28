@@ -40,25 +40,48 @@ func bind(camera: Camera3D, key: DirectionalLight3D) -> void:
 	set_quality(quality)
 	_process(0.0)
 
+# -1 follows F2. Overrides persist across preset changes, per manager.
+var budgets := Vector4i(-1,-1,-1,-1)
+var grass_level := 0
+var particle_level := 0
+var shadow_level := 0
+var screen_level := 0
+
 func set_quality(level: int) -> void:
 	quality = clampi(level, 0, 3) as Quality
+	if is_inside_tree():
+		get_viewport().mesh_lod_threshold = [4.0, 2.0, 1.0, 0.6][quality]
+		get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][quality]
+	apply_budgets()
+
+func set_budgets(grass := -1, particles := -1, shadows := -1, screen := -1) -> void:
+	budgets = Vector4i(grass,particles,shadows,screen).clampi(-1,3)
+	apply_budgets()
+
+func apply_budgets() -> void:
+	grass_level = quality if budgets.x < 0 else budgets.x
+	particle_level = quality if budgets.y < 0 else budgets.y
+	shadow_level = quality if budgets.z < 0 else budgets.z
+	screen_level = quality if budgets.w < 0 else budgets.w
 	for patch in patches:
-		patch.configure(quality)
+		patch.configure(grass_level)
 	if not is_instance_valid(sun):
 		return
-	rain.amount = [160,350,700,1200][quality]
-	petals.amount = [16,35,60,100][quality]
-	sun.shadow_enabled = quality > 0
-	sun.directional_shadow_max_distance = [0, 28, 55, 90][quality]
-	sun.directional_shadow_mode = [0, 0, 1, 2][quality]
-	clouds.set_shader_parameter("layers", quality + 2)
-	env.glow_enabled = quality >= 2
+	var drops: int = [96,240,480,920][particle_level]
+	var leaves: int = [12,28,48,80][particle_level]
+	if rain.amount != drops:
+		rain.amount = drops
+	if petals.amount != leaves:
+		petals.amount = leaves
+	sun.shadow_enabled = shadow_level > 0
+	sun.directional_shadow_max_distance = [0,20,34,60][shadow_level]
+	sun.directional_shadow_mode = [0,0,1,2][shadow_level]
+	clouds.set_shader_parameter("layers", screen_level + 2)
+	env.glow_enabled = screen_level >= 2
 	env.glow_intensity = 0.55
-	get_viewport().mesh_lod_threshold = [4.0, 2.0, 1.0, 0.6][quality]
-	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][quality]
 	if cinematic:
 		cinematic.configure(self)
-		if quality < Quality.HIGH:
+		if screen_level < Quality.HIGH:
 			set_focus(0, false)
 
 func set_weather(amount: float) -> void:
@@ -76,8 +99,10 @@ func _process(delta: float) -> void:
 	elapsed += delta
 	if day_seconds > 0:
 		hour = fposmod(hour + delta * 24 / day_seconds, 24)
+	var old_weather := weather
 	weather = move_toward(weather, target_weather, delta * 0.2)
-	surfaces.terrain.set_shader_parameter("wetness", weather)
+	if old_weather != weather:
+		surfaces.terrain.set_shader_parameter("wetness", weather)
 	apply_wind()
 	if cinematic:
 		cinematic.update(self)
@@ -108,7 +133,7 @@ var surfaces := {
 func grass_patch(points: Array[Transform3D]) -> MultiMeshInstance3D:
 	var patch := preload("res://graphics/grass.gd").new()
 	patch.plant(points, surfaces.foliage)
-	patch.configure(quality)
+	patch.configure(grass_level)
 	patch.tree_exiting.connect(func(): patches.erase(patch), CONNECT_ONE_SHOT)
 	patches.append(patch)
 	return patch
@@ -137,7 +162,7 @@ func mote(size: Vector3, tint: Color, power: float) -> Mesh:
 
 func burst(at: Vector3, element: Element, tint := Color.TRANSPARENT) -> CPUParticles3D:
 	var p: CPUParticles3D = preload("res://graphics/burst.tscn").instantiate()
-	p.amount = [18,32,56,84][quality]
+	p.amount = [12,26,46,72][particle_level]
 	p.mesh = mote(SHAPES[element], Color(COLORS[element]) if tint.a == 0 else tint, 0.0 if element == Element.STONE else 2.1)
 	p.lifetime = [.42,1.1,1.3,1.0,.85,1.2,1.7,.95][element]
 	p.direction = Vector3.UP
@@ -215,7 +240,7 @@ func golden_hour(region := 0) -> void:
 	cinematic.update(self)
 
 func set_focus(metres: float, enabled := true) -> bool:
-	return cinematic != null and cinematic.focus(view, metres, enabled and not combat_active and quality >= Quality.HIGH)
+	return cinematic != null and cinematic.focus(view, metres, enabled and not combat_active and screen_level >= Quality.HIGH)
 
 func set_combat_active(active: bool) -> void:
 	combat_active = active
@@ -273,7 +298,7 @@ func sparks(at: Vector3, normal: Vector3, intensity := 1.0) -> CPUParticles3D:
 	var p := burst(at,Element.EMBER,Color("ffbf57"))
 	p.emitting = false
 	p.mesh = mote(Vector3(.014,.17,.014),Color("ffb04b"),3.0)
-	p.amount = maxi(4,roundi([10,18,30,42][quality]*clampf(intensity,.1,2)))
+	p.amount = maxi(4,roundi([8,16,26,40][particle_level]*clampf(intensity,.1,2)))
 	p.lifetime = .42
 	p.gravity = Vector3.DOWN*12
 	p.direction = normal.normalized() if not normal.is_zero_approx() else Vector3.UP

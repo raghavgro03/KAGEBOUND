@@ -9,9 +9,9 @@ uniform bool instance_tint = false;
 void vertex(){
 	vec2 center=MODEL_MATRIX[3].xz;
 	float phase=TIME*1.6-dot(center,wind_dir)*.48;
-	float gust=sin(phase)+.4*sin(phase*2.3+VERTEX.y);
+	float gust=.25+sin(phase)+.32*sin(phase*2.3+VERTEX.y);
 	float flutter=sin(6.*TIME+dot(VERTEX.xz,vec2(2.,4.)));
-	VERTEX.xz+=wind_dir*wind*sway_m*(gust+.15*flutter)*COLOR.r*COLOR.r;
+	VERTEX.xz+=wind_dir*wind*sway_m*(gust+.15*flutter)*(instance_tint ? 1. : COLOR.r*COLOR.r);
 }
 void fragment(){
 	vec4 tex=texture(leaves,UV);
