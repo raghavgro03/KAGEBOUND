@@ -1,4 +1,4 @@
-"""Hand-authored grip keys in metres. Solve both arms and feet at 30 Hz."""
+"""Hand-authored grip keys in metres. Solve both arms and feet at 60 Hz."""
 
 import bpy
 from mathutils import Vector as V, Matrix as M, Quaternion as Q
@@ -25,44 +25,63 @@ def hinge(a, b, l, r, hint):
 
 guard = (0.045, 0.421, 1.19, 0, 0.36, 0.04, 0, 0)
 wind = (0.22, 0.26, 1.47, 1.37, 1.21, -0.62, -0.065, -0.048)
-finish = (-0.215, 0.37, 1.025, -0.89, -0.39, 0.61, 0.093, -0.105)
-
-
-def mirror(k):
-    x, y, z, a, e, r, t, h = k
-    return -x, y, z, -a, e, -r, t, h
+finish = (-0.162, 0.417, 1.084, -0.89, -0.39, 0.61, 0.093, -0.105)
 
 
 def keys(*poses):
     return [(0, guard), *poses, (1, guard)]
 
 
+# x, forward reach, grip height, azimuth, elevation, trunk yaw, travel, squat.
+# Keep exact contact keys. Hermite tangents carry the edge through the target.
 poses = {
     "Cut1": keys(
-        (0.24, wind),
-        (0.48, (0.01, 0.535, 1.25, 0.18, 0.15, 0.18, 0.067, -0.076)),
-        (0.72, finish),
+        (0.23, wind),
+        (0.38, (0.14, 0.422, 1.36, 0.89, 0.73, -0.35, -0.02, -0.05)),
+        (0.5, (0, 0.523, 1.215, 0, 0.05, 0.12, 0.056, -0.077)),
+        (0.66, finish),
+        (0.78, (-0.188, 0.371, 1.032, -0.98, -0.32, 0.62, 0.086, -0.106)),
     ),
     "Cut2": keys(
-        (0.19, mirror(finish)),
-        (0.42, (0.01, 0.52, 1.14, -0.32, -0.13, 0.2, 0.05, -0.064)),
-        (0.74, mirror(wind)),
+        (0.2, (-0.204, 0.315, 1.02, -1.12, -0.57, 0.49, -0.052, -0.119)),
+        (0.38, (-0.14, 0.428, 1.123, -0.82, -0.28, 0.35, -0.02, -0.092)),
+        (0.5, (0, 0.52, 1.226, 0, 0.05, -0.1, 0.047, -0.058)),
+        (0.66, (0.153, 0.408, 1.372, 0.95, 0.61, -0.52, 0.066, -0.03)),
+        (0.76, (0.211, 0.301, 1.46, 1.13, 0.8, -0.55, 0.049, -0.016)),
     ),
     "Cut3": keys(
-        (0.29, (0, 0.206, 1.757, 0.02, 2.31, -0.19, -0.05, -0.023)),
-        (0.55, (0, 0.545, 1.36, 0.01, 0.31, 0.08, 0.07, -0.09)),
-        (0.78, (0.021, 0.4, 0.936, 0, -0.28, 0.2, 0.095, -0.14)),
+        (0.23, (0.028, 0.234, 1.698, 0.025, 2.1, -0.21, -0.063, -0.027)),
+        (0.323, (0.012, 0.261, 1.704, 0, 2.17, -0.22, -0.07, -0.01)),
+        (0.5, (0, 0.538, 1.283, 0, 0.035, 0.074, 0.062, -0.094)),
+        (0.64, (0.005, 0.483, 1.057, 0, -0.59, 0.17, 0.119, -0.166)),
+        (0.735, (0.017, 0.428, 0.947, 0, -0.51, 0.185, 0.113, -0.183)),
+        (0.85, (0.031, 0.394, 1.032, 0, -0.226, 0.132, 0.046, -0.11)),
     ),
     "Parry": keys(
-        (0.2, (-0.164, 0.387, 1.385, 0.89, 0.61, 0.29, -0.024, -0.055)),
-        (0.56, (-0.114, 0.33, 1.46, 1.25, 0.48, 0.49, -0.067, -0.087)),
+        (0.13, (0.088, 0.353, 1.115, 0.19, 0.12, -0.14, -0.037, -0.068)),
+        (0.38, (-0.106, 0.44, 1.328, 0.88, 0.74, 0.24, 0.012, -0.074)),
+        (0.50, (-0.135, 0.477, 1.357, 0.965, 0.61, 0.31, 0.029, -0.092)),
+        (0.61, (-0.141, 0.395, 1.356, 1.127, 0.567, 0.44, -0.022, -0.107)),
+        (0.76, (-0.073, 0.37, 1.343, 1.27, 0.48, 0.38, -0.047, -0.072)),
     ),
-    "Dodge": keys((0.47, (-0.211, 0.32, 1.02, -0.74, 0.19, 0.54, -0.084, -0.21))),
+    "Dodge": keys(
+        (0.15, (0.089, 0.393, 1.161, 0.15, 0.18, -0.13, 0, -0.081)),
+        (0.42, (-0.093, 0.418, 1.03, -0.57, 0.235, 0.46, -0.064, -0.182)),
+        (0.62, (-0.115, 0.366, 1.045, -0.816, 0.245, 0.58, -0.082, -0.191)),
+        (0.84, (-0.019, 0.412, 1.17, -0.26, 0.25, 0.19, -0.035, -0.082)),
+    ),
     "Hit": keys(
-        (0.24, (0.207, 0.29, 1.08, 0.91, -0.19, -0.5, -0.099, -0.122)),
-        (0.61, (0.156, 0.324, 1.02, 0.55, -0.42, -0.31, -0.048, -0.144)),
+        (0.14, (0.157, 0.322, 1.32, 0.862, 0.15, -0.47, -0.088, -0.043)),
+        (0.31, (0.185, 0.328, 1.218, 1.14, -0.116, -0.61, -0.118, -0.108)),
+        (0.55, (0.099, 0.337, 1.015, 0.54, -0.34, -0.27, -0.062, -0.158)),
+        (0.81, (0.036, 0.393, 1.091, 0.16, 0.19, 0.092, -0.027, -0.061)),
     ),
-    "Recovery": keys((0.38, (-0.04, 0.32, 1.025, -0.23, -0.47, 0.14, -0.031, -0.083))),
+    "Recovery": keys(
+        (0.19, (-0.13, 0.365, 1.067, -0.65, -0.36, 0.28, 0.034, -0.098)),
+        (0.37, (-0.102, 0.369, 1.006, -0.403, -0.338, 0.15, 0.051, -0.126)),
+        (0.68, (0.025, 0.333, 1.162, 0.092, 0.367, -0.084, -0.021, -0.034)),
+        (0.86, (0.051, 0.418, 1.211, 0.039, 0.421, 0.032, -0.004, 0.009)),
+    ),
 }
 stride = {"Walk": Y, "Backstep": -Y, "StrafeLeft": -X, "StrafeRight": X}
 lengths = {
@@ -84,11 +103,25 @@ lengths = {
 def sample(clip, t):
     if clip not in poses:
         return guard
-    for (a, p), (b, q) in zip(poses[clip], poses[clip][1:]):
+    curve = poses[clip]
+    for i, ((a, p), (b, q)) in enumerate(zip(curve, curve[1:])):
         if t <= b:
             u = (t - a) / (b - a)
-            u = u * u * (3 - 2 * u)
-            return tuple(x + u * (y - x) for x, y in zip(p, q))
+
+            def slope(j, k):
+                if j <= 0 or j >= len(curve) - 1:
+                    return 0
+                left, mid, right = curve[j - 1 : j + 2]
+                l = (mid[1][k] - left[1][k]) / (mid[0] - left[0])
+                r = (right[1][k] - mid[1][k]) / (right[0] - mid[0])
+                return 0 if l * r <= 0 else 2 * l * r / (l + r)
+
+            return tuple(
+                x
+                + (y - x) * u * u * (3 - 2 * u)
+                + (b - a) * u * (1 - u) * ((1 - u) * slope(i, k) - u * slope(i + 1, k))
+                for k, (x, y) in enumerate(zip(p, q))
+            )
     return guard
 
 
@@ -119,15 +152,32 @@ def bake(rig, P, parent, name):
                 el += 0.025 * beat
                 dip += 0.005 * beat
             if clip in stride:
-                dip = 0.018 * beat**2
+                dip = 0.024 * beat**2
+                x += 0.022 * beat
+                z += 0.016 * beat**2
+                el += 0.044 * beat
                 yaw += beat * 0.122
-            side = -0.16 * sin(pi * t) ** 2 if clip == "Dodge" else 0
+            side = (
+                -0.196 * sin(pi * t) ** 3
+                if clip == "Dodge"
+                else 0.031 * cos(2 * pi * (t - 0.25)) if clip in stride else 0
+            )
+            recoil = sin(pi * t) ** 2
+            lean = (
+                0.158 * recoil
+                if clip == "Cut3"
+                else (
+                    -0.18 * sin(2 * pi * t) * recoil
+                    if clip == "Hit"
+                    else 0.041 * recoil if clip == "Recovery" else 0.0
+                )
+            )
             put("Root", I, V())
             put("Hips", Q(Z, yaw * 0.57), P["Hips"] + V((side, shift, dip - 0.066)))
             put("Spine", Q(Z, yaw * 0.8) @ Q(X, -0.072))
-            put("Chest", Q(Z, yaw) @ Q(X, -0.108))
+            put("Chest", Q(Z, yaw) @ Q(X, -0.108 - lean))
             put("Neck", Q(Z, yaw * 0.52))
-            put("Head", Q(Z, yaw * 0.19) @ Q(X, -0.052))
+            put("Head", Q(Z, yaw * 0.19) @ Q(X, -0.052 - 0.22 * lean))
             put("Hair", rot["Head"] @ Q(X, 0.14 * beat))
             put("Silk", rot["Chest"] @ Q(Z, 0.17 * beat))
             tip = V((sin(az) * cos(el), cos(az) * cos(el), sin(el)))
@@ -150,13 +200,25 @@ def bake(rig, P, parent, name):
                 foot = P["Foot" + d] + Y * (0.103 * s)
                 if clip in stride:
                     u = (t + (0 if s == 1 else 0.5)) % 1
-                    travel = 0.115 - 0.46 * u if u < 0.5 else -0.115 + 0.46 * (u - 0.5)
+                    swing = 2 * u - 1
+                    # Match stance velocity at toe-off and heel strike.
+                    travel = (
+                        0.115 - 0.46 * u
+                        if u < 0.5
+                        else -0.115
+                        + 0.23 * (2 * swing * swing * (3 - 2 * swing) - swing)
+                    )
                     foot += stride[clip] * travel + Z * (
-                        0.076 * max(0, -sin(u * pi * 2)) ** 2
+                        0.066 * max(0, -sin(u * pi * 2)) ** 2
                     )
                 limb("Leg", "Knee", "Foot", foot, Y + 0.22 * s * X)
-                put("Foot" + d, I, foot)
-                put("Toe" + d)
+                pitch = (
+                    0.26 * sin(2 * pi * swing) * sin(pi * swing) ** 2
+                    if clip in stride and u > 0.5
+                    else 0
+                )
+                put("Foot" + d, Q(X, -pitch), foot)
+                put("Toe" + d, Q(X, -pitch * 0.57))
                 put("Shoulder" + d, rot["Chest"] @ Q(Z, 0.18 * s))
                 palm = grip - (0 if s == 1 else 0.123) * tip
                 wrist = palm + s * right * 0.061 - up * 0.067
@@ -184,7 +246,7 @@ def bake(rig, P, parent, name):
                             + up * [0.028, 0.018, -0.012][j - 1]
                         )
                         if f == 1:
-                            target = v + up * 0.016 - s * right * 0.018
+                            target = v + up * 0.027 - s * right * 0.012
                         put(k, vec.rotation_difference(target - start), start)
             put("Weapon", sword, grip)
             put("Support", sword)

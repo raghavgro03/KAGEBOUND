@@ -8,6 +8,7 @@ from mathutils import Vector as V, Matrix as M, Quaternion as Q
 ROOT = Path(__file__).parent
 sys.path.insert(0, str(ROOT))
 from motion import bake
+from tangents import orthogonalize
 
 Z = V((0, 0, 1))
 
@@ -80,6 +81,9 @@ def build(name, low):
         p *= factor
         p.x *= 1.085 if broad else 0.94 if slim else 1
 
+    from functools import lru_cache
+
+    @lru_cache(None)
     def joint(g):
         ix = ids("joint-" + g)
         return sum((raw[i] for i in ix), V()) / len(ix)
@@ -159,9 +163,21 @@ def build(name, low):
         if z > 1.525:
             if slim and z < 1.65:
                 q.x *= 1 - 0.09 * clamp((1.65 - z) * 12)
+
+            # Contour the brow, nasal bridge, jaw and cheeks without moving the skull.
+            def bump(cx, cz, sx, sz):
+                return math.exp(-(((a - cx) / sx) ** 2) - ((z - cz) / sz) ** 2) * clamp(
+                    (y - 0.073) * 20
+                )
+
+            q.y += 0.006 * bump(0.04, 1.687, 0.033, 0.012) + 0.007 * bump(
+                0.0, 1.637, 0.012, 0.036
+            )
+            q.y += 0.005 * bump(0.046, 1.633, 0.026, 0.019) - 0.003 * bump(
+                0.032, 1.67, 0.022, 0.012
+            )
+            q.x += s * (0.005 if broad else -0.003) * bump(0.061, 1.582, 0.028, 0.028)
             col = 0
-            if y > 0.11 and abs(z - 1.589) < 0.003 and a < 0.018:
-                col = 10
             return blend("Neck", "Head", (z - 1.525) / 0.055), col
         if z > 0.99 and a > max(0.176, 0.17 + (1.37 - z) * 0.38):
             e = points["Elbow" + d]
@@ -182,12 +198,30 @@ def build(name, low):
                             dist.append(((q - points[k] - t * seg).length, k, t, f, i))
                     r, k, t, f, i = min(dist)
                     if r < 0.023:
-                        return blend(parents[k], k, 0.6 + 0.4 * min(1, 3 * t)), 10
+                        # Smooth the two sides of each knuckle with the same weights.
+                        if t > 0.64 and i < 3:
+                            return (
+                                blend(
+                                    k,
+                                    f"Finger{f}_{i+1}" + d,
+                                    0.5 * clamp((t - 0.64) / 0.36),
+                                ),
+                                10,
+                            )
+                        if i == 1 and (q - points[k]).dot(seg) < 0:
+                            return blend("Hand" + d, k, 0.5 * clamp(1 - r / 0.022)), 10
+                        return blend(parents[k], k, 0.5 + 0.5 * clamp(t / 0.36)), 10
                 return blend("Elbow" + d, "Hand" + d, (y - 0.148) / 0.057), 10
             t = (q - e).dot((w - e).normalized())
             axis = (w - e) if t > 0 else (e - points["Arm" + d])
             center = e + axis * axis.dot(q - e) / axis.length_squared
-            q += (q - center) * (0.17 if t > 0 else 0.32)
+            q += (q - center) * (0.155 if t > 0 else 0.225)
+            if t > 0.10:
+                # Ease the cuff into the wrist without a sharp influence boundary.
+                return (
+                    blend("Elbow" + d, "Hand" + d, clamp((t - 0.125) / 0.095) * 0.43),
+                    11,
+                )
             if t < -0.14:
                 return blend("Shoulder" + d, "Arm" + d, (t + 0.255) / 0.086), 3
             return blend("Arm" + d, "Elbow" + d, (t + 0.067) / 0.119), (
@@ -223,8 +257,8 @@ def build(name, low):
             return blend("Knee" + d, "Leg" + d, (z - 0.405) / 0.14), (
                 14 if z > 0.398 else 11
             )
-        q.x *= 1.08
-        q.y *= 1.10
+        q.x *= 1.055 + 0.071 * clamp((z - 1.09) / 0.3)
+        q.y *= 1.053
         if z > 1.42:
             return blend("Chest", "Neck", (z - 1.435) / 0.08), 3 if z < 1.5 else 0
         if z > 1.1:
@@ -245,14 +279,23 @@ def build(name, low):
             cols[i] = c
         for f in groups[g]:
             c = max([cols[i] for i, j in f], key=[cols[i] for i, j in f].count)
-            face(
-                [lookup[i] for i, j in reversed(f)], [uv[j] for i, j in reversed(f)], c
-            )
+            pts = [lookup[i] for i, j in reversed(f)]
+            coords = [uv[j] for i, j in reversed(f)]
+            if (
+                c == 0
+                and min(verts[i][2] for i in pts) > 1.515
+                and min(verts[i][1] for i in pts) > 0.075
+            ):
+                coords = [
+                    (0.5 + verts[i][0] / 0.24, clamp((verts[i][2] - 1.514) / 0.284))
+                    for i in pts
+                ]
+            face(pts, coords, c)
 
     # Parametric pattern pieces, sampled in warp and weft directions.
     def panel(b, c, n, m, fn):
         if low:
-            n = max(1, n // 2)
+            n = max(1, n // 2) if n < 40 else max(32, n * 2 // 3)
             m = max(1, m // 2)
         for j in range(m + 1):
             for i in range(n + 1):
@@ -281,7 +324,7 @@ def build(name, low):
         panel(b, c, n, 2, sample)
 
     def seam(b, c, a, end, width, axis=(0, 1, 0)):
-        ribbon(b, c, lambda u: V(a).lerp(V(end), u), width, axis, 3)
+        ribbon(b, c, lambda u: V(a).lerp(V(end), u), width, axis, 1)
 
     def torso(u, z, extra=0):
         a = (u - 0.5) * 2 * pi
@@ -302,7 +345,7 @@ def build(name, low):
         # Pleated split hakama with a bias-cut lower hem.
         def pleat(u, v):
             a = (u - 0.5) * 2 * pi
-            r = 0.135 - 0.037 * v + 0.014 * sin(14 * a + 0.8 * v) + 0.008 * cos(6 * a)
+            r = 0.132 - 0.038 * v + 0.011 * sin(14 * a + 0.8 * v) + 0.008 * cos(6 * a)
             return (
                 s * (0.149 - 0.052 * v) + sin(a) * r,
                 0.02 + cos(a) * (r + 0.048),
@@ -310,7 +353,14 @@ def build(name, low):
             )
 
         panel(lambda u, v: blend("Leg" + d, "Hips", (v - 0.62) * 3), 14, 84, 12, pleat)
-        panel("Leg" + d, 3, 84, 2, lambda u, v: pleat(u, 0.018 * v))
+        panel(
+            "Leg" + d,
+            3,
+            84,
+            2,
+            lambda u, v: V(pleat(u, 0.023 * v))
+            + V((0.003 * sin(2 * pi * (u - 0.5)), 0.003 * cos(2 * pi * (u - 0.5)), 0)),
+        )
         for j in range(3):
             seam(
                 "Chest",
@@ -330,13 +380,15 @@ def build(name, low):
                     1.44 - 0.039 * j + 0.066 * v - 0.044 * (2 * u - 1) ** 2,
                 )
 
-            b = "Arm" + d
+            b = lambda u, v: blend("Shoulder" + d, "Arm" + d, 0.36 + 0.125 * j)
             panel(b, 5, 18, 4, plate)
-            panel(b, 6, 18, 1, lambda u, v: plate(u, v * 0.092))
+            panel(
+                b, 6, 18, 1, lambda u, v: V(plate(u, v * 0.092)) + V((s * 0.002, 0, 0))
+            )
             for i in range(4):
                 for sign in [-1, 1]:
                     seam(
-                        b,
+                        b(0, 0),
                         12,
                         V(plate(0.6 + 0.094 * i, 0.18)) + V((0.003 * s, 0.004, 0)),
                         V(plate(0.6 + 0.094 * i + 0.042 * sign, 0.82))
@@ -412,13 +464,13 @@ def build(name, low):
         def lame(u, v):
             a = (u - 0.5) * 2.48
             return (
-                0.214 * sin(a),
-                0.052 + 0.156 * cos(a) + 0.01 * (1 - v),
+                0.205 * sin(a),
+                0.047 + 0.146 * cos(a) + 0.01 * (1 - v),
                 1.11 + j * 0.045 + 0.059 * v - 0.026 * cos(a),
             )
 
         panel("Chest", 5, 32, 4, lame)
-        panel("Chest", 6, 32, 1, lambda u, v: lame(u, v * 0.1))
+        panel("Chest", 6, 32, 1, lambda u, v: V(lame(u, v * 0.10)) + V((0, 0.002, 0)))
         for s in [-1, 1]:
             for i in range(4):
                 u = 0.5 + s * (0.073 + i * 0.055)
@@ -429,6 +481,50 @@ def build(name, low):
                     V(lame(u + 0.022 * s, 0.85)) + V((0, 0.004, 0)),
                     0.007,
                 )
+
+    # Bias-bound surcoat bridging the belt and rib plates during trunk rotation.
+    def waist(u, v):
+        a = (u - 0.5) * 2 * pi
+        return (
+            (0.206 + 0.012 * cos(8 * a)) * sin(a),
+            0.041 + (0.147 + 0.006 * sin(9 * a)) * cos(a),
+            1.064 + 0.099 * v,
+        )
+
+    panel(lambda u, v: blend("Spine", "Chest", v), 3, 44, 5, waist)
+    for s in (-1, 1):
+
+        def lid(u, v):
+            return (
+                s * (0.017 + 0.033 * u),
+                0.149 - 0.010 * u * u + 0.002 * sin(pi * u),
+                1.667 + 0.006 * sin(pi * u) + 0.0028 * v,
+            )
+
+        panel("Head", 15, 12, 2, lid)
+
+    # Scabbard mouth on the left hip, curving back along the belt.
+    def saya(u, v):
+        a = 2 * pi * u
+        r = 0.023 - 0.006 * v
+        return (
+            -0.249 - 0.102 * v + r * 0.68 * cos(a),
+            0.090 - 0.812 * v + 0.011 * sin(a),
+            1.032 - 0.32 * v + 0.071 * v * v + r * sin(a),
+        )
+
+    panel("Hips", 5, 20, 24, saya)
+    for t in [0, 0.036, 0.119, 0.164, 0.925, 0.962]:
+        panel(
+            "Hips",
+            6,
+            20,
+            2,
+            lambda u, v: V(saya(u, t + 0.018 * v))
+            + V((0.002 * cos(2 * pi * u), 0, 0.002 * sin(2 * pi * u))),
+        )
+    for t in [0.047, 0.123]:
+        seam("Hips", 10, saya(0.25, t), (-0.155, 0.106, 1.087), 0.022)
 
     # Combed scalp and asymmetric pointed locks.
     def scalp(u, v):
@@ -623,7 +719,7 @@ def build(name, low):
                     l = 0.24 + 0.29 * sin(a * 2 + 0.2) ** 2
                     if name == "Yuki":
                         l *= 0.53
-                    radius = 0.063 * sin(pi * v) * (u - 0.5)
+                    radius = (0.003 + 0.06 * sin(pi * v)) * (u - 0.5)
                     x = 0.115 + v * l * sin(a) + radius * cos(a)
                     z = 1.335 + v * l * cos(a) - radius * sin(a)
                     if name == "Ibara":
@@ -632,7 +728,7 @@ def build(name, low):
                         z -= v * v * 0.37
                     if name == "Shion":
                         z += 0.24 * v
-                    return (s * x, -0.082 - 0.194 * v - 0.03 * sin(pi * u), z)
+                    return (s * x, -0.082 - 0.194 * v - 0.03 * sin(pi * u) * (.1+.9*sin(pi*v)), z)
 
                 panel(
                     "Chest", 12 if (j % 3 == 0 or name == "Kagami") else 3, 4, 14, plume
@@ -741,10 +837,12 @@ def build(name, low):
     bpy.ops.export_scene.gltf(
         filepath=str(path),
         export_format="GLB",
+        export_tangents=True,
         export_force_sampling=False,
         export_animation_mode="ACTIONS",
         export_image_format="AUTO",
     )
+    orthogonalize(path)
 
 
 for name in sys.argv[sys.argv.index("--") + 1 :]:

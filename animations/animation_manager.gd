@@ -33,10 +33,20 @@ func _mount(scene: PackedScene, detailed: bool) -> bool:
 	player = model.find_children("*", "AnimationPlayer", true, false)[0]
 	rig = model.find_children("*", "Skeleton3D", true, false)[0]
 	player.animation_finished.connect(_finished)
+	var shared := player.get_animation_library("")
+	player.remove_animation_library("")
+	player.add_animation_library("",shared.duplicate() as AnimationLibrary)
 	for clip in LOOPS:
 		if not player.has_animation(clip):
 			continue
-		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		# Do not change a cached PackedScene's animation resources.
+		var source := player.get_animation(clip)
+		if source.loop_mode != Animation.LOOP_LINEAR:
+			var local := source.duplicate() as Animation
+			local.loop_mode = Animation.LOOP_LINEAR
+			var library := player.get_animation_library("")
+			library.remove_animation(clip)
+			library.add_animation(clip,local)
 	return play("Idle")
 
 func play(clip: StringName) -> bool:
@@ -99,6 +109,8 @@ func perform(clip: StringName, seconds := 0.0, blend := 0.30) -> bool:
 
 func socket_world(socket: StringName) -> Transform3D:
 	if rig:
+		if forest and socket == &"Scabbard":
+			return preload("res://animations/forest_sockets.gd").scabbard_world(rig)
 		var index := rig.find_bone(socket)
 		if index >= 0:
 			return rig.global_transform * rig.get_bone_global_pose(index)
