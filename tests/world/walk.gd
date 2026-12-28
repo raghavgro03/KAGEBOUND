@@ -7,6 +7,14 @@ func run():
 	var w = load("res://world/explore.tscn").instantiate()
 	root.add_child(w)
 	var d = w.journey.data
+	var elder = w.loaded[8].points.filter(func(point): return point.get_meta("role","")=="elder")[0]
+	var home = elder.position
+	d.hour = 20
+	w.tick_world(3)
+	assert(elder.position!=home)
+	d.hour = 8
+	w.tick_world(3)
+	assert(elder.position==home)
 	w.player.position = Vector3(-3,.1,4)
 	w.command(KEY_E)
 	assert(w.focus!=null)
@@ -42,9 +50,11 @@ func run():
 	w.command(KEY_E)
 	assert(d.checkpoint==1)
 	w.command(KEY_M)
+	w.display(.016)
 	w.command(KEY_9)
 	assert(w.current(w.player.position)==8)
 	w.command(KEY_M)
+	w.display(.016)
 	w.command(KEY_2)
 	assert(w.current(w.player.position)==1)
 	print("Walk PASS")

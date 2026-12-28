@@ -118,6 +118,8 @@ func build(id, tint, boss):
 				block(Vector3(x,y,z),Vector3(.46,.2,.46),"36462c")
 		else:
 			tree(x,z,tint)
+	foothills()
+	perimeter()
 	details(tint)
 	landmarks(tint)
 	navigation_mesh = NavigationMesh.new()
@@ -138,6 +140,7 @@ func details(tint):
 				block(Vector3(side*4,1,z),Vector3(.15,2,.15),"543443")
 				block(Vector3(side*4,2,z),Vector3(.63,.9,.63),"ff983e",false,.5)
 	if index == 0:
+		forest_path()
 		gate(19)
 		for side in [-1,1]:
 			for z in range(-12,24,5):
@@ -151,7 +154,6 @@ func details(tint):
 			block(Vector3(x,3,12),Vector3(4,6,16),"393043",true)
 		block(Vector3(17,6,12),Vector3(13,3,17),"4a4055",true)
 		block(Vector3(17,2,20),Vector3(5,5,1),"393043",true)
-		marker("chest","Hidden cave",Vector3(17,0,17))
 
 func villager(role,title,x,z):
 	var point = marker("npc",title,Vector3(x,0,z))
@@ -174,13 +176,16 @@ func landmarks(tint):
 		block(Vector3(side*3,.75,-9),Vector3(.45,1.5,.45),"404253",true)
 		block(Vector3(side*3,1.6,-9),Vector3(.7,.6,.7),"ffbf62")
 		block(Vector3(side*3,2.1,-9),Vector3(1.2,.4,1.2),"293043",false,.08)
-	block(Vector3(9,.4,2),Vector3(.8,.8,.8),"81e692",false,.08)
-	marker("herb","Moon herbs",Vector3(9,0,2))
+	var herb = marker("herb","Moon herbs",Vector3(9,0,2))
+	block(Vector3(9,.4,2),Vector3(.8,.8,.8),"81e692",false,.08).reparent(herb)
 	var chest = Vector3(17,0,17) if index==0 else Vector3(-9,0,-3)
-	if index!=0:
-		marker("chest","Iron cache",chest)
-	block(chest+Vector3.UP*.4,Vector3(1.4,.8,.8),"814021")
-	block(chest+Vector3.UP*.73,Vector3(1.46,.15,.86),"efb74c")
+	if index in [1,7]:
+		dungeon("Bell crypt" if index==1 else "Eclipse vault")
+		chest = Vector3(-10,0,20)
+	var loot = marker("chest","Iron cache" if index!=0 else "Hidden cave",chest)
+	var cache = block(chest+Vector3.UP*.4,Vector3(1.4,.8,.8),"814021")
+	cache.reparent(loot)
+	block(chest+Vector3.UP*.73,Vector3(1.46,.15,.86),"efb74c").reparent(loot)
 	if index==8:
 		villager("elder","Genzo • Elder",-3,4)
 		villager("merchant","Ume • Merchant",4,7)
@@ -231,8 +236,79 @@ func landmarks(tint):
 				block(p,Vector3(6,5,6),"827369",false,.83)
 				block(p+Vector3.UP*5,Vector3(2,5,2),"e7ce92")
 		7:
-			for x in [-14,14]:
+			for x in [11,20]:
 				for i in 4:
 					house(x,12,0,i*4)
 			var eclipse = block(Vector3(0,17,-32),Vector3(13,1,13),"241733",false,.5)
 			eclipse.rotation.x = PI/2
+
+func dungeon(title):
+	# The two partitions leave alternating openings, leading to a rear vault.
+	marker("place",title,Vector3(-15,0,4))
+	for x in [-23,-7]:
+		block(Vector3(x,2,13),Vector3(1,4,18),"474052",true)
+	for wall in [[-20,4,6],[-10,4,6],[-17,10,12],[-13,16,12],[-15,22,16]]:
+		block(Vector3(wall[0],2,wall[1]),Vector3(wall[2],4,1),"504258",true)
+	block(Vector3(-15,4.5,13),Vector3(18,1,20),"292738",true)
+	for pos in [Vector3(-9,1,8),Vector3(-21,1,15),Vector3(-10,1,20)]:
+		var light = OmniLight3D.new()
+		add_child(light)
+		light.position = pos
+		light.light_color = Color("ffbd78")
+		light.omni_range = 6
+		block(pos,Vector3(.45,.9,.45),"ffbd78",false,.4)
+	marker("enemy","Gate warden",Vector3(-15,0,13))
+
+func foothills():
+	# Tessellated low ridges outside the road, with matching walkable surfaces.
+	for side in [-1,1]:
+		var st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 12:
+			for j in 6:
+				for corner in [Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(1,0),Vector2(1,1),Vector2(0,1)]:
+					var u = (i+corner.x)/12.0
+					var v = (j+corner.y)/6.0
+					var h = sin(u*PI)*sin(v*PI)*(1.9+.45*sin(10*u+index))
+					var p = Vector3((9+24*u)*side,h,25+12*(v if side>0 else 1-v))
+					st.set_uv(Vector2(p.x,p.z)/4)
+					st.add_vertex(p)
+		st.generate_normals()
+		var ridge = MeshInstance3D.new()
+		add_child(ridge)
+		ridge.mesh = st.commit()
+		ridge.material_override = terrain if terrain else material("788054")
+		ridge.create_trimesh_collision()
+		var shape = ridge.get_child(0).get_child(0).shape
+		shape.backface_collision = true
+
+func forest_path():
+	for i in 13:
+		var p = Vector3(17+sin(i*.6)*.8,.04,2+i*1.2)
+		block(p,Vector3(2.8,.08,1.28),"877888",false,.48)
+	for i in 8:
+		var x = 15+i*.55
+		block(Vector3(x,.15,-20.6+sin(i)),Vector3(.6,1,.7),"c3eeff",false,.18)
+	for x in [15.4,18.6]:
+		for z in [6,13]:
+			var crystal = block(Vector3(x,.7,z),Vector3(.65,1.8,.65),"63dee1",false,.03)
+			crystal.rotation.z = (x-17)*.25
+			var glow = OmniLight3D.new()
+			add_child(glow)
+			glow.position = Vector3(x,1.6,z)
+			glow.light_color = Color("73deff")
+			glow.omni_range = 4
+	for i in 9:
+		var p = Vector3(-6-i*1.2,.035,1+i*.8)
+		block(p,Vector3(2.4,.07,1.6),"a59580",false,.5)
+
+func perimeter():
+	for axis in [Vector3.RIGHT,Vector3.BACK]:
+		if abs(position.dot(axis))<40:
+			continue
+		var outward = axis*sign(position.dot(axis))
+		var along = Vector3(outward.z,0,outward.x)
+		solid(outward*40+Vector3.UP*2,axis+Vector3.UP*6+along.abs()*80)
+		for i in 17:
+			var h = rng.randf_range(6,19)
+			block(outward*43+along*(i-8)*5+Vector3.UP*(h*.5-1),Vector3(9,h,9),"575066",false,.13)

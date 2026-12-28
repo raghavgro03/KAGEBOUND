@@ -1,5 +1,8 @@
 extends Node3D
 
+signal region_loaded(id: int, tile: NavigationRegion3D)
+signal region_unloading(id: int, tile: NavigationRegion3D)
+
 const Region = preload("res://world/region.gd")
 const NAMES = ["Forest of Lost Souls","Abandoned Bell Temple","Poisoned Bamboo Valley","Palace of Mirrors","Forgotten Puppet Village","Valley of Eternal Dreams","Floating Ruins","Eclipse Citadel","Hana Village"]
 const BOSSES = ["Kuroha","Suzu","Ibara","Kagami","Nuime","Sakuya","Rengan","Shion","Training ground"]
@@ -52,8 +55,10 @@ func stream(p):
 			add_child(tile)
 			loaded[id] = tile
 			tile.build(id,COLORS[id],BOSSES[id])
+			region_loaded.emit(id,tile)
 			changed = true
 		elif max(d.x,d.z)>82 and loaded.has(id):
+			region_unloading.emit(id,loaded[id])
 			loaded[id].queue_free()
 			loaded.erase(id)
 			changed = true
@@ -109,6 +114,13 @@ func _ready():
 	var art = Image.new()
 	if art.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/28.jpg"))==OK:
 		panel.texture = ImageTexture.create_from_image(art)
+	for i in 9:
+		var pin = Label.new()
+		panel.add_child(pin)
+		pin.position = Vector2([168,141,146,707,711,739,435,440,428][i],[171,312,472,169,318,485,515,102,276][i])
+		pin.text = "◆ "+str(i+1)
+		pin.add_theme_constant_override("outline_size",8)
+		pin.add_theme_font_size_override("font_size",22)
 	panel.hide()
 	hud = Label.new()
 	hud.add_theme_color_override("font_color",Color("ffedbe"))
@@ -258,8 +270,8 @@ func tick_world(delta):
 				var home = point.get_meta("home")
 				var dest = home
 				if d.hour<6 or d.hour>=19:
-					dest.x += sign(home.x)*2
-					dest.z += 2
+					dest.x += sign(home.x)*1.5
+					dest.z += 1.5
 				elif d.hour>=12 and d.hour<14:
 					dest.z -= 3
 				point.position = point.position.move_toward(dest,delta)
@@ -270,14 +282,16 @@ func display(delta):
 	var d = journey.data
 	timer -= delta
 	var id = current(player.position)
+	var bearing = ["N","NE","E","SE","S","SW","W","NW"][posmod(roundi(-player.rotation.y/(PI/4)),8)]
 	var lines = PackedStringArray()
 	if panel.visible:
 		lines.append("KAGEBOUND   /   M close\nTravel to a bound shrine\n")
 		for i in 9:
+			panel.get_child(i).modulate = Color("66ffff") if i==id else Color("ffcc60") if i in d.visited else Color("dddddd")
 			lines.append("%d   %s   %s" % [i+1,NAMES[i],"◆" if i==id else "●" if i in d.visited else "–"])
 		lines.append("\n◆ Here     ● Bound     – Locked")
 	else:
-		lines.append("%s    %02d:00    HP %d    %d coins" % [NAMES[id],int(d.hour),d.hp,d.coins])
+		lines.append("%s    %02d:00    HP %d    %d coins" % [NAMES[id]+"    "+bearing,int(d.hour),d.hp,d.coins])
 		lines.append("The Seven Seals   •   Seek "+BOSSES[d.stage]+" at "+NAMES[d.stage] if d.stage<8 else "Dawn restored")
 		lines.append("M Map    J Journal & pack    E Interact    F5 Save    F9 Load    R Return")
 		if journal:
