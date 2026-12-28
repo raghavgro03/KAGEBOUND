@@ -1,5 +1,6 @@
 extends NavigationRegion3D
 
+var points = []
 var palette = {}
 var terrain: Material
 var pavilion: Node3D
@@ -45,6 +46,7 @@ func block(p, size, color, collide=false, taper=-1.0):
 func marker(kind, title, p):
 	var point = Marker3D.new()
 	add_child(point)
+	points.append(point)
 	point.position = p
 	point.set_meta("kind",kind)
 	point.set_meta("title",title)
@@ -68,12 +70,12 @@ func gate(z):
 	block(Vector3(0,5.3,z),Vector3(9.6,.34,.72),"282438")
 	block(Vector3(0,4.5,z),Vector3(.8,1,.5),"dfab53")
 
-func house(x,z,angle=0.0):
+func house(x,z,angle=0.0,height=0):
 	var model = pavilion.duplicate()
 	add_child(model)
-	model.position = Vector3(x,0,z)
+	model.position = Vector3(x,height,z)
 	model.rotation.y = angle
-	solid(Vector3(x,1.5,z),Vector3(5,3,6) if angle else Vector3(6,3,5))
+	solid(Vector3(x,height+1.5,z),Vector3(5,3,6) if angle else Vector3(6,3,5))
 
 func tree(x,z,tint):
 	var h = rng.randf_range(4,8)
@@ -106,13 +108,18 @@ func build(id, tint, boss):
 	marker("boss",boss,Vector3(0,0,-31))
 	marker("enemy","Lost ronin",Vector3(-4,0,-26))
 	for i in 54:
-		var x = rng.randf_range(7,37)*rng.randi_range(0,1)*2
-		x = rng.randf_range(7,37)*(1 if x else -1)
+		var x = rng.randf_range(7,37)*(1 if rng.randf()>.5 else -1)
 		var z = rng.randf_range(-37,37)
 		if abs(z)<5 or abs(z+19)<5 or (abs(x)<24 and z>-16 and z<23):
 			continue
-		tree(x,z,tint)
+		if index==2:
+			block(Vector3(x,6,z),Vector3(.35,12,.35),"77a24a",true,.44)
+			for y in [3,6,9]:
+				block(Vector3(x,y,z),Vector3(.46,.2,.46),"36462c")
+		else:
+			tree(x,z,tint)
 	details(tint)
+	landmarks(tint)
 	navigation_mesh = NavigationMesh.new()
 	navigation_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	navigation_mesh.agent_radius = .5
@@ -145,3 +152,87 @@ func details(tint):
 		block(Vector3(17,6,12),Vector3(13,3,17),"4a4055",true)
 		block(Vector3(17,2,20),Vector3(5,5,1),"393043",true)
 		marker("chest","Hidden cave",Vector3(17,0,17))
+
+func villager(role,title,x,z):
+	var point = marker("npc",title,Vector3(x,0,z))
+	point.set_meta("role",role)
+	point.set_meta("home",point.position)
+	var pawn = block(Vector3.ZERO,Vector3(.85,1.7,.85),"355277",false,.26)
+	pawn.reparent(point,false)
+	pawn.position.y = .85
+	var hat = block(Vector3.ZERO,Vector3(1.35,.48,1.35),"deaa58",false,.02)
+	hat.reparent(point,false)
+	hat.position.y = 1.85
+
+func landmarks(tint):
+	for side in [-1,1]:
+		for z in [-33,32]:
+			var h = rng.randf_range(13,26)
+			block(Vector3(side*31,h/2,z),Vector3(17,h,16),"535364",true,.08)
+			block(Vector3(side*31,h*.94,z),Vector3(6,h*.26,6),"eee0ce",false,0)
+		# Stone lanterns mark the shrine road.
+		block(Vector3(side*3,.75,-9),Vector3(.45,1.5,.45),"404253",true)
+		block(Vector3(side*3,1.6,-9),Vector3(.7,.6,.7),"ffbf62")
+		block(Vector3(side*3,2.1,-9),Vector3(1.2,.4,1.2),"293043",false,.08)
+	block(Vector3(9,.4,2),Vector3(.8,.8,.8),"81e692",false,.08)
+	marker("herb","Moon herbs",Vector3(9,0,2))
+	var chest = Vector3(17,0,17) if index==0 else Vector3(-9,0,-3)
+	if index!=0:
+		marker("chest","Iron cache",chest)
+	block(chest+Vector3.UP*.4,Vector3(1.4,.8,.8),"814021")
+	block(chest+Vector3.UP*.73,Vector3(1.46,.15,.86),"efb74c")
+	if index==8:
+		villager("elder","Genzo • Elder",-3,4)
+		villager("merchant","Ume • Merchant",4,7)
+		villager("smith","Tetsu • Smith",-4,14)
+		villager("healer","Rin • Healer",4,15)
+		villager("scout","Tomoe • Scout",-4,-6)
+		return
+	# Open-front sanctums preserve the north-south through route.
+	for x in [-6,6]:
+		for z in [-26,-31,-36]:
+			block(Vector3(x,3,z),Vector3(.85,6,.85),tint,true,.42)
+		block(Vector3(x,2,-31),Vector3(.5,4,8),"42324e",true)
+	for level in 3:
+		block(Vector3(0,6+level*.6,-31),Vector3(16-level*3,.62,14-level*3),"372c43")
+	block(Vector3(0,.05,-31),Vector3(6,.1,6),tint,false,.5)
+	match index:
+		1:
+			house(13,10)
+			block(Vector3(0,4,-31),Vector3(3,3,3),"bb874a",false,.32)
+			block(Vector3(0,2.6,-31),Vector3(3.4,.35,3.4),"f3be67",false,.5)
+			marker("place","Riverbend",Vector3(12,0,5))
+			house(21,10)
+			villager("healer","Riverbend herbalist",14,5)
+		2:
+			for i in 6:
+				block(Vector3(13+i*2,.06,12+sin(i)*3),Vector3(6,.12,5),"a3bb40",false,.5)
+		3:
+			for x in [-12,12]:
+				for z in range(6,23,4):
+					var mirror = block(Vector3(x,5,z),Vector3(2,10,3),"acdfff",true)
+					mirror.material_override.metallic = .55
+					mirror.material_override.roughness = .12
+		4:
+			marker("place","Pinewatch",Vector3(10,0,3))
+			for x in [-12,12]:
+				for z in [9,18]:
+					house(x,z)
+					block(Vector3(x*.55,5,z),Vector3(1,.9,1),"ff5333",false,.44)
+			villager("merchant","Pinewatch trader",7,5)
+		5:
+			for i in 14:
+				var x = rng.randf_range(10,22)
+				tree(x,10+i,tint)
+				block(Vector3(x,4,8+i),Vector3(.5,6,.5),"bc78da",false,.2)
+		6:
+			for i in 7:
+				var p = Vector3(-18+i*6,10+sin(i)*4,15)
+				block(p,Vector3(6,5,6),"827369",false,.83)
+				block(p+Vector3.UP*5,Vector3(2,5,2),"e7ce92")
+		7:
+			for x in [-14,14]:
+				for i in 4:
+					house(x,12,0,i*4)
+			var eclipse = block(Vector3(0,17,-32),Vector3(13,1,13),"241733",false,.5)
+			eclipse.rotation.x = PI/2
