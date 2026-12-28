@@ -13,7 +13,8 @@ var arena_center: Vector3
 var form = ""
 var yaw = 0.0
 var pitch = .22
-var zoom = 5.0
+var zoom = 3.0
+var shoulder = preload("res://integration/shoulder.gd").new()
 var marker = ImmediateMesh.new()
 var ink = StandardMaterial3D.new()
 var testing = "--journey-test" in OS.get_cmdline_user_args()
@@ -80,28 +81,29 @@ func play_sound(index):
 	sound.stream = samples[index]
 	sound.play()
 
-func orbit():
-	var aim = player.position+Vector3.UP*1.42
-	var elevation=maxf(pitch,.33) if fight else pitch
-	var offset = Vector3(0,sin(elevation),cos(elevation)).rotated(Vector3.UP,yaw)*zoom
-	if fight:
-		aim+=Vector3.RIGHT.rotated(Vector3.UP,yaw)*.55
-	var ray = PhysicsRayQueryParameters3D.create(aim,aim+offset,1,[player.get_rid()])
-	var hit = get_world_3d().direct_space_state.intersect_ray(ray)
-	if hit: offset = offset.normalized()*maxf(.25,aim.distance_to(hit.position)-.25)
-	champion.visible = offset.length()>1.15
-	camera.position = aim+offset
-	camera.look_at(aim)
+func orbit(dt=1.0/60):
+	shoulder.follow(camera,player,yaw,pitch,zoom,dt,false,enemy.body if fight else null)
+	champion.visible = shoulder.length_m>.82
 
 func direction():
 	return Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,yaw)
 
 func _input(event):
 	if not player: return
+	var notice = shoulder.setting(event)
+	if notice:
+		notify(notice)
+		return
+	if event is InputEventKey and event.pressed and event.keycode==KEY_V:
+		yaw = player.rotation.y if fight else champion.global_rotation.y-PI
+		pitch = .21
+		zoom = 3
+		shoulder.tracking = false
+		return
 	if event is InputEventMouseMotion and not testing and not capturing and Time.get_ticks_msec()>grace:
 		if not panel.visible:
-			if not fight or not hero.target: yaw -= event.screen_relative.x*.0026
-			pitch = clampf(pitch+event.screen_relative.y*.0026,.04,.8)
+			if not fight or not hero.target: yaw -= event.screen_relative.x*shoulder.sensitivity
+			pitch = clampf(pitch+event.screen_relative.y*shoulder.sensitivity,.04,.8)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP: zoom=maxf(2.8,zoom-.45)
 		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: zoom=minf(7,zoom+.45)
@@ -183,6 +185,7 @@ func start_duel(id,location):
 	fight.boss_phase_changed.connect(phase_change)
 	fight.animation_requested.connect(animate)
 	fight.visual_effect.connect(effect)
+	fight.damage.connect(_damage)
 	enemy=fight.enemy(body,BOSSES[id],[],1.0,240+20*id)
 	fight.switch_target(hero)
 	champion.play("Draw")
@@ -207,12 +210,17 @@ func animate(actor,action):
 		elif local.z>0: clips.dodge="RollBack"
 	if clips.has(action): champion.play(clips[action])
 
+func _damage(_source,victim,amount):
+	if amount>0:
+		shoulder.impact(1.0 if victim==hero else .58)
+
 func effect(actor,event):
 	if actor==hero and event==Combat.Elements.NAMES[hero.id]:
 		gfx.burst(actor.body.position+Vector3.UP,selected)
 		play_sound(2)
 	elif event=="hit": play_sound(1)
 	elif event=="parry":
+		shoulder.impact(.75)
 		champion.play("PerfectParry")
 		play_sound(2)
 	elif event in ["light","heavy"]: play_sound(0)
@@ -285,7 +293,7 @@ func _physics_process(dt):
 		if clip!=next: champion.play(next)
 	gfx.hour=journey.data.hour
 	gfx.set_weather(.76 if current(player.position) in [1,2,7] else 0)
-	orbit()
+	orbit(dt)
 
 func snapshot(tag):
 	await RenderingServer.frame_post_draw

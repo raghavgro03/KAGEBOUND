@@ -5,7 +5,8 @@ var hero
 var foes=[]
 var yaw=0.0
 var pitch=.21
-var distance=5.4
+var distance=3.0
+var shoulder=preload("res://integration/shoulder.gd").new()
 var capture_grace=0
 var pace=5.0
 var stride=0.0
@@ -492,18 +493,17 @@ func refresh_status():
  status_line.text=("F2   Performance" if lightweight else "F2   Quality")+("     F3   Muted" if muted else "     F3   Sound")
 
 func update_cam():
- # Keep a useful orbit radius at the roadside by sliding along the road.
- var target=hero.position+Vector3.UP*1.48
- var offset=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
- offset.x=clampf(offset.x,-4.28-target.x,4.28-target.x)
- if offset.length()<2.6:
-  offset.y=sqrt(maxf(0,2.6*2.6-offset.x*offset.x-offset.z*offset.z))
- cam.position=target+offset
+ var threat=null
+ var nearest=5.5
+ for e in foes:
+  var gap=e.p.position.distance_to(hero.position)
+  if gap<nearest:
+   nearest=gap
+   threat=e.p
  hero.visible=true
  cam.near=.08
  cam.far=112
- cam.fov=61
- cam.look_at(target)
+ shoulder.follow(cam,hero,yaw,pitch,distance,get_physics_process_delta_time(),true,threat)
 
 func effect(pos,r,col,duration=0.0):
  var ring=MeshInstance3D.new()
@@ -542,6 +542,7 @@ func strike(dmg,reach):
    hero.look_at(e.p.position)
   if e.boss and e.hp>0:
    dmg=roundi(dmg*(1.0-stage*.045))
+  shoulder.impact(.58)
   e.hp-=dmg
   ult=mini(100,ult+15)
   for j in 6:
@@ -623,17 +624,23 @@ func _input(ev):
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     capture_grace=Time.get_ticks_msec()+150
   return
+ var notice=shoulder.setting(ev)
+ if notice:
+  refresh_status()
+  status_line.text+="    "+notice
+  return
  if ev is InputEventMouseMotion:
   if auto_run or Time.get_ticks_msec()<capture_grace: return
-  yaw=wrapf(yaw-ev.screen_relative.x*.0026,-PI,PI)
-  pitch=clampf(pitch+ev.screen_relative.y*.0026,.065,.65)
+  yaw=wrapf(yaw-ev.screen_relative.x*shoulder.sensitivity,-PI,PI)
+  pitch=clampf(pitch+ev.screen_relative.y*shoulder.sensitivity,.065,.65)
  if ev is InputEventMouseButton and ev.pressed:
-  if ev.button_index==MOUSE_BUTTON_WHEEL_UP: distance=maxf(3.5,distance-.45)
+  if ev.button_index==MOUSE_BUTTON_WHEEL_UP: distance=maxf(2.8,distance-.45)
   if ev.button_index==MOUSE_BUTTON_WHEEL_DOWN: distance=minf(7,distance+.45)
  if ev is InputEventKey and ev.pressed and ev.keycode==KEY_C:
   pitch=.21
   yaw=0
-  distance=5.4
+  distance=3.0
+  shoulder.tracking=false
  if swing>0 or roll>0: return
  if ev is InputEventMouseButton and ev.pressed and ev.button_index==1:
   strike(20 if combo%3!=2 else 32,2.65)
@@ -782,12 +789,14 @@ func _physics_process(dt):
     e.wait=.7-stage*.045
     if d<reach and roll<=0 and ward<=0:
      if guard>0:
+      shoulder.impact(.75)
       cue(2)
       e.wait=2
       ult=mini(100,ult+40)
       effect(hero.position,2,"ffcc69")
      else:
       cue(1)
+      shoulder.impact()
       hp=maxi(0,hp-(24 if e.boss else 14))
       if hp==0: state="lost"
   elif d>1.7:
@@ -822,6 +831,7 @@ func boss_attack(dt,e):
   if stage==6 or e.has("final"): hero.position-=Vector3(delta_pos.x,0,delta_pos.z)*dt*.6
   if warned<=0:
    if Vector2(delta_pos.x/hazard.scale.x,delta_pos.z/hazard.scale.z).length()<.5 and roll<=0 and ward<=0:
+    shoulder.impact()
     hp=maxi(0,hp-18)
     if hp==0: state="lost"
    effect(hazard.position,2,"ff4961")
