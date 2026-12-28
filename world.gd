@@ -1,6 +1,8 @@
 extends Node3D
 const Samurai=preload("res://samurai.gd")
 const Scenery=preload("res://scenery.gd")
+const Touch=preload("res://touch.gd")
+var touch=false
 var cam=Camera3D.new()
 var ui=CanvasLayer.new()
 var hero
@@ -365,15 +367,22 @@ func _ready():
  message=label(380,32,"",20)
  message.custom_minimum_size.x=520
  message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- rect(24,656,1232,42,"100f20d9")
+ touch=OS.has_feature("mobile") or "--touch" in args
+ var help_bar=rect(24,656,1232,42,"100f20d9")
  label(42,665,"WASD   Move     Shift   Sprint     LMB   Slash     F   Parry     Space   Dodge     Q / R   Arts     1–8   Switch     E   Talk     M   Map     Esc   Pause",16)
+ if touch:
+  help_bar.hide()
+  ui.get_child(ui.get_child_count()-1).hide()
  status_line=label(985,30,"",15)
- quality(get_tree().get_meta("low","Intel" in RenderingServer.get_video_adapter_name() or "--low" in args))
+ quality(get_tree().get_meta("low",touch or "Intel" in RenderingServer.get_video_adapter_name() or "--low" in args))
+ if touch:
+  status_line.hide()
+  var controls=Touch.new()
+  controls.world=self
+  add_child(controls)
  menu=TextureRect.new()
  ui.add_child(menu)
- var art=Image.new()
- art.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://title.jpg"))
- menu.texture=ImageTexture.create_from_image(art)
+ menu.texture=picture("res://title.jpg")
  menu.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  menu.size=Vector2(1280,720)
  var panel=ColorRect.new()
@@ -381,7 +390,7 @@ func _ready():
  panel.color=Color("171426")
  panel.position=Vector2(0,277)
  panel.size=Vector2(550,307)
- info=label(40,302,"K A G E B O U N D    /    "+str(stage)+" seals\n"+zones[stage]+"  -  "+names_list[stage]+"\n\nEnter   Play       G   Art       M   Map\nEsc   Exit",22)
+ info=label(40,302,"K A G E B O U N D    /    "+str(stage)+" seals\n"+zones[stage]+"  -  "+names_list[stage]+"\n\n"+("Tap PLAY to start" if touch else "Enter   Play       G   Art       M   Map\nEsc   Exit"),22)
  info.reparent(menu)
  equip(get_tree().get_meta("chosen",0))
  update_cam()
@@ -574,11 +583,15 @@ func strike(dmg,reach):
    if save: save.store_string(str((stage+1)%8))
   if stage==7:
    for region in [0,4]: get_tree().set_meta("quest"+str(region),0)
-func show_page():
+# Exported builds hold imported textures; a fresh checkout has only the JPGs.
+func picture(path):
+ if ResourceLoader.exists(path): return load(path)
  var img=Image.new()
- img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/%02d.jpg"%page))
- book.texture=ImageTexture.create_from_image(img)
- caption.text="   %02d / 32     Left / Right   Browse      Esc   Close"%(page+1)
+ img.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path))
+ return ImageTexture.create_from_image(img)
+func show_page():
+ book.texture=picture("res://art/%02d.jpg"%page)
+ caption.text="   %02d / 32"%(page+1) if touch else "   %02d / 32     Left / Right   Browse      Esc   Close"%(page+1)
 func _input(ev):
  if ev is InputEventKey and ev.pressed and not ev.echo:
   if gallery:
@@ -613,7 +626,7 @@ func _input(ev):
   else:
    state="paused"
    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-   message.text="PAUSED    Enter to resume    Esc to exit"
+   message.text="PAUSED    "+("Tap PLAY to resume" if touch else "Enter to resume    Esc to exit")
   return
  if cinematic>0 and state=="play": return
  if state!="play":
@@ -623,7 +636,7 @@ func _input(ev):
     return
    state="play"
    menu.hide()
-   if not auto_run:
+   if not auto_run and not touch:
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     capture_grace=Time.get_ticks_msec()+150
   return
@@ -771,7 +784,7 @@ func _physics_process(dt):
   if e.wind>0:
    e.wind-=dt
    if markers.has(p): markers[p].position=p.position+Vector3.UP*.12
-   message.text="INCOMING   /   F to parry"
+   message.text="INCOMING   /   "+("PARRY!" if touch else "F to parry")
    if e.wind<=0:
     cancel_warning(p)
     p.set_meta("slash",.2)

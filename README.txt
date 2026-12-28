@@ -54,3 +54,9 @@ F3 toggles sound. These settings last for the session.
 ./Launch.sh -- --benchmark runs a short village orbit test on a graphical
 desktop. It freezes simulation and measures 60 frames after 12 warmup
 frames. This measures rendering only. It does not write campaign progress.
+
+Android
+Touch controls appear on phones (or pass --touch on desktop to preview).
+Left side of the screen moves, push past the ring to sprint. Drag the right
+side to look around. To rebuild, install the Godot 4.8 Android export
+templates and Android SDK, then export the "Android" preset.
