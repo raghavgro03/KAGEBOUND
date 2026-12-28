@@ -4,8 +4,10 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	var cues := []
 	var actor = preload("res://animations/animation_manager.gd").new()
 	root.add_child(actor)
+	actor.cue.connect(func(clip, event): cues.append([String(clip),String(event)]))
 	for character in actor.ROSTER:
 		var count := 0
 		for low in [false,true]:
@@ -33,10 +35,30 @@ func run():
 			for clip in clips:
 				assert(actor.play(clip))
 				actor.player.advance(0)
-				actor.player.seek(actor.player.current_animation_length*.37,true)
-				var grip := rig.get_bone_global_pose(weapon)
-				assert(grip.is_finite())
-				assert(grip.origin.distance_to(rig.get_bone_global_pose(rig.find_bone("Hand.R")).origin)<.001)
+				var start := []
+				var changed := false
+				var hand := rig.find_bone("Hand.R")
+				cues.clear()
+				for sample in range(13):
+					if sample == 12 and clip in actor.EVENTS:
+						actor.player.advance(actor.player.current_animation_length * 0.09)
+					else:
+						actor.player.seek(actor.player.current_animation_length*sample/12.0,true)
+					actor._process(0)
+					for bone in rig.get_bone_count():
+						var pose := rig.get_bone_global_pose(bone)
+						assert(pose.is_finite(),character + "/" + clip)
+						if sample == 0:
+							start.append(pose)
+						elif not pose.is_equal_approx(start[bone]):
+							changed = true
+					var grip := rig.get_bone_global_pose(weapon)
+					assert(grip.origin.distance_to(rig.get_bone_global_pose(hand).origin)<.001)
+				assert(changed,character + "/" + clip)
+				var expected = actor.EVENTS.get(clip, {}).values()
+				assert(cues.size() == expected.size(),clip)
+				for index in expected.size():
+					assert(cues[index] == [clip,expected[index]])
 			actor.play("Walk")
 			actor.player.advance(0)
 			await process_frame

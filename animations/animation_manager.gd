@@ -21,12 +21,14 @@ func equip(character: String, low := false) -> bool:
 	if not scene:
 		return false
 	if model:
+		player.animation_finished.disconnect(_finished)
 		remove_child(model)
 		model.queue_free()
 	model = scene.instantiate()
 	add_child(model)
 	player = model.find_children("*", "AnimationPlayer", true, false)[0]
 	rig = model.find_children("*", "Skeleton3D", true, false)[0]
+	player.animation_finished.connect(_finished)
 	for clip in LOOPS:
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	return play("Idle")
@@ -42,8 +44,13 @@ func play(clip: StringName) -> bool:
 func _process(_delta):
 	if not player or not player.is_playing():
 		return
-	var clip := player.current_animation
-	var phase := player.current_animation_position / player.current_animation_length
+	_emit_until(player.current_animation, player.current_animation_position / player.current_animation_length)
+
+func _finished(clip: StringName):
+	# A short clip can cross its final cue and stop between process frames.
+	_emit_until(clip, 1.0)
+
+func _emit_until(clip: StringName, phase: float):
 	for time in EVENTS.get(clip, {}):
 		if previous < time and time <= phase:
 			cue.emit(clip, EVENTS[clip][time])
