@@ -30,11 +30,11 @@ void sky(){
 	float h=max(d.y,0.);
 	float s=max(dot(d,sun_dir),0.);
 	vec3 edge=mix(vec3(.15,.14,.3),mix(vec3(1.,.56,.35),vec3(.82,.89,1.),daylight),smoothstep(0.,.4,daylight));
-	vec3 c=mix(edge,mix(vec3(.013,.017,.07),vec3(.11,.37,.72),daylight),smoothstep(0.,.65,h));
+	vec3 c=mix(edge,mix(vec3(.013,.017,.07),vec3(.06,.24,.56),daylight),smoothstep(0.,.65,h));
 	c+=vec3(1.,.74,.42)*(pow(s,28.)*.65+smoothstep(.9994,.99965,s)*2.);
 	vec2 p=d.xz*1.65/(h+.11)+vec2(drift,0.);
 	float n=field(p)+storm*.25;
 	float light=layers>2 ? clamp(.5+4.*(n-field(p+sun_dir.xz*.12)-storm*.25),0.,1.) : .6;
-	vec3 cloud=mix(vec3(.34,.36,.48),edge+vec3(.23),light)*(.27+.73*daylight);
-	COLOR=mix(c,cloud,smoothstep(.39,.72,n)*smoothstep(0.,.09,h))*(1.-storm*.46);
+	vec3 cloud=mix(vec3(.24,.29,.43),edge+vec3(.23),light)*(.27+.73*daylight);
+	COLOR=mix(c,cloud,smoothstep(.36,.68,n)*smoothstep(0.,.09,h))*(1.-storm*.46);
 }

@@ -62,6 +62,8 @@ func _ready():
 	for i in range(-16,17):
 		var cap := put(BoxMesh.new(),Vector3(i*.24,5.33+i*i*.0017,-4),Vector3(.26,.34,.84),ink)
 		cap.rotation.z = i*.014
+	lanterns(ink)
+	fx.set_quality(0)
 	if "--bench" in OS.get_cmdline_user_args():
 		benchmark()
 
@@ -84,6 +86,64 @@ func benchmark():
 		for i in 30:
 			await RenderingServer.frame_post_draw
 		print("tier ", q, " fps ", 30000000.0/(Time.get_ticks_usec()-start))
-		var frame := get_viewport().get_texture().get_image()
-		assert(frame.save_png("/tmp/dawn%d.png"%q) == OK)
+		save_frame("dawn%d"%q)
+	fx.hour = 11
+	camera.rotation_degrees.x = 30
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	save_frame("clouds")
+	camera.look_at(Vector3(0, 2.6, -5))
+	await check_effects()
 	get_tree().quit()
+
+func _unhandled_key_input(event: InputEvent):
+	if not event.is_pressed() or event.is_echo():
+		return
+	var code := int(event.keycode)
+	if code >= KEY_1 and code <= KEY_8:
+		fx.burst(Vector3(0,1,-3), code - KEY_1)
+	if code >= KEY_F1 and code <= KEY_F4:
+		fx.set_quality(code - KEY_F1)
+	match code:
+		KEY_B: fx.transform_boss(Vector3(0,1,-3))
+		KEY_R: fx.set_weather(1 - fx.target_weather)
+		KEY_T: fx.hour = fposmod(fx.hour + 4, 24)
+
+func lanterns(ink: Material):
+	var paper := StandardMaterial3D.new()
+	paper.emission_enabled = true
+	paper.emission = Color("ff6519")
+	paper.emission_energy_multiplier = 1.35
+	paper.albedo_color = Color("ff6434")
+	for i in 14:
+		var x := (1 if i%2 else -1)*randf_range(2.2,4.4)
+		var z := 1.5 - 1.8 * floori(i * .5)
+		put(BoxMesh.new(), Vector3(x,.13,z), Vector3(.52,.16,.52), ink)
+		put(BoxMesh.new(), Vector3(x,.47,z), Vector3(.36,.53,.36), paper)
+		put(BoxMesh.new(), Vector3(x,.76,z), Vector3(.45,.07,.45), ink)
+
+func check_effects():
+	fx.set_quality(1)
+	fx.hour = 22
+	fx.set_weather(1)
+	fx._process(5)
+	assert(fx.weather == 1)
+	for i in 8:
+		fx.burst(Vector3(i-3.5,1,-2), i)
+	fx.transform_boss(Vector3(0,1,-3))
+	await get_tree().create_timer(.24).timeout
+	await RenderingServer.frame_post_draw
+	save_frame("storm")
+	await get_tree().create_timer(2.5).timeout
+	assert(fx.get_child_count() == 2)
+	fx.set_weather(0)
+	fx._process(5)
+	assert(fx.weather == 0)
+	print("PASS weather, eight elements and transformation cleanup")
+
+func save_frame(label: String):
+	var path := "user://kagebound_" + label + ".png"
+	var frame := get_viewport().get_texture().get_image()
+	var result := frame.save_png(path)
+	assert(result == OK)
+	print(ProjectSettings.globalize_path(path))
