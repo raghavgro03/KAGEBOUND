@@ -2,6 +2,9 @@
 # Run from a Linux desktop. All saves, imports and captures stay in scratch.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+if [[ ${1:-} == --combined ]] && git cat-file -e "${KAGEBOUND_REFERENCE:-origin/dev/testing}:integration/light/profile.gd" 2>/dev/null; then
+    exec tests/graphics/review.sh "$@"
+fi
 scratch=$(mktemp -d)
 echo "Study directory $scratch"
 export XDG_DATA_HOME="$scratch/data"

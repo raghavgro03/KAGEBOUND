@@ -13,3 +13,54 @@ func _initialize():
 	var script: Resource = Candidate
 	script.take_over_path("res://integration/light/profile.gd")
 	super()
+
+func run():
+	if not "cycle" in OS.get_cmdline_user_args():
+		await super()
+		return
+	for visit in 2:
+		var game = load("res://journey.tscn").instantiate()
+		root.add_child(game)
+		current_scene = game
+		game.set_physics_process(false)
+		var gfx = game.gfx
+		assert(gfx.get_script() == Candidate)
+		assert(game.find_children("*","DirectionalLight3D",true,false).size() == 1)
+		assert(game.camera.environment == game.get_world_3d().environment)
+		var water_ref = weakref(gfx.surfaces.water)
+		var crown_ref = weakref(gfx.surfaces.canopy)
+		var optics = game.camera.attributes
+		game.player.position = game.center(0)+Vector3(0,.05,-29)
+		game.stream(game.player.position)
+		for i in 4:
+			await physics_frame
+		game.command(KEY_E)
+		assert(game.fight)
+		gfx.set_weather(1)
+		gfx._process(5)
+		var event := InputEventKey.new()
+		event.keycode = KEY_F2
+		event.pressed = true
+		for level in [1,2,3,0]:
+			game._input(event)
+			gfx.focus(2,true)
+			await RenderingServer.frame_post_draw
+			assert(gfx.quality == level and gfx.rain.emitting)
+			assert(game.camera.attributes == optics)
+			assert(get_meta("cedar_detail") == level)
+			var batches = get_nodes_in_group("cedar_quality")
+			assert(not batches.is_empty())
+			for batch in batches:
+				assert(batch.detail == level)
+		game.end_duel(false)
+		gfx.set_quality(2)
+		gfx.focus(5,true)
+		assert((game.camera.attributes != optics) == gfx.cinematic.forward)
+		gfx.focus(5,false)
+		assert(game.camera.attributes == optics)
+		game.free()
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		assert(water_ref.get_ref() == null and crown_ref.get_ref() == null)
+		print("PASS rainy duel and release ",visit)
+	quit()

@@ -8,7 +8,12 @@ var tour := "--tour" in OS.get_cmdline_user_args()
 var region := -1
 var renderer := RenderingServer.get_current_rendering_method()
 
+var bridge: Resource
+
 func _ready():
+	if combined and FileAccess.file_exists("res://integration/light/profile.gd"):
+		bridge = load("res://graphics/testing_profile.gd")
+		bridge.take_over_path("res://integration/light/profile.gd")
 	game = load("res://journey.tscn" if combined else "res://world.tscn").instantiate()
 	if not combined:
 		game.file = "user://forest_study_%s.txt" % Time.get_ticks_usec()
@@ -38,11 +43,11 @@ func _ready():
 	gfx.set_quality(2)
 	gfx.golden_hour()
 	gfx.set_wind(Vector2(.86,-.5),.95)
-	if combined:
+	if combined and not bridge:
 		game.region_loaded.connect(dress_crowns)
 		for id in game.loaded:
 			dress_crowns(id,game.loaded[id])
-	else:
+	elif not combined:
 		gfx.ground_contact(game.hero)
 	if testing:
 		await measure()
@@ -141,11 +146,12 @@ func check_regions():
 		await get_tree().physics_frame
 	game.command(KEY_E)
 	assert(game.fight)
-	game.fight.damage.connect(func(source,victim,amount):
-		if amount > 0:
-			gfx.sparks(victim.body.global_position+Vector3.UP,
-				victim.body.global_position-source.body.global_position)
-	)
+	if not bridge:
+		game.fight.damage.connect(func(source,victim,amount):
+			if amount > 0:
+				gfx.sparks(victim.body.global_position+Vector3.UP,
+					victim.body.global_position-source.body.global_position)
+		)
 	for i in 600:
 		await get_tree().physics_frame
 		if game.enemy and not game.enemy.zones.is_empty():

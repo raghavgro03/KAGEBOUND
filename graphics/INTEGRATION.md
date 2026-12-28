@@ -1,5 +1,48 @@
 # KAGEBOUND graphics for Godot 4.8
 
+## Active lighting adapter
+
+Current reference is dev/testing at f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6. See [timings and captures](../tests/graphics/REVIEW.md). Use metres, Y up, −Z forward.
+
+**Keep the integration callback.** The original testing adapter and this branch's manager both declare cinematic and wind state. Overlaying the entire graphics directory onto the old adapter gives duplicate-member parse errors. Use these steps for a selective handoff.
+
+1. Bring in graphics/render_profile.gd, graphics/testing_profile.gd, graphics/golden_hour.gd, graphics/grass.gd, shaders/ and assets/graphics/. Keep the burst scene and its existing path. The standalone graphics_manager.gd now inherits render_profile.gd. The testing host can retain its older manager for other consumers.
+2. The integration owner can replace the contents of integration/light/profile.gd with the single line below. Remove the old duplicate fields and functions when doing so. This keeps both current host preloads unchanged. The adapter publishes cedar_detail for later streaming and calls cedar_quality.apply_detail after each preset switch. Do not add a second callback.
+
+   ```gdscript
+   extends "res://graphics/testing_profile.gd"
+   ```
+3. Pass the manager's surfaces to scenery before binding. The adapter creates a white canopy material for per-instance cedar colors. Standalone tree_material uses vertex red as the bend mask, while the cedar variant reserves COLOR for tint. Keep shared grain textures on the terrain and water resources. Bind to the host camera and existing sun once, then call golden_hour(id). Journey's WorldEnvironment and camera share one Environment. The road reuses its camera environment. No extra light, camera, world node or autoload is required.
+4. Continue calling focus(distance_m, enabled) from the current adapter. Journey's fight object blocks far blur even when the camera tracks a target. The legacy road conservatively keeps blur off throughout. New hosts can call set_combat_active(true) at combat entry, then false at exit before requesting set_focus. Compatibility always returns false. Forward+ requires screen level 2 or higher.
+
+### Independent budgets
+
+```gdscript
+gfx.set_quality(2)             # F2 preset, also informs scenery
+gfx.set_budgets(1, 0, 1, 0)   # grass, particles, shadows, screen
+gfx.set_budgets()             # restore all four to preset control
+```
+
+Each override defaults to −1 and persists through F2. Values 0–3 select a tier without changing resolution, the host's costume selection or the scenery callback. Grass applies to manager-owned patches. Cedar Sedge range and density still belong to World. Particle counts apply to rain, drifting leaves and newly spawned bursts. Existing bursts finish normally.
+
+| Resource | Low | Medium | High | Ultra |
+| --- | ---: | ---: | ---: | ---: |
+| Grass visible fraction | .18 | .42 | .72 | 1 |
+| Rain / leaves | 96 / 12 | 240 / 28 | 480 / 48 | 920 / 80 |
+| Burst / sparks at intensity 1 | 12 / 8 | 26 / 16 | 46 / 26 | 72 / 40 |
+| Directional shadow range, m | off | 20 | 34 | 60 |
+| Sky radiance face size | 128 | 128 | 128 | 128 |
+| Bloom / Forward+ SSAO | off | off | on | on |
+
+The existing road quality function sets its own 72% Low resolution and shadow flag immediately after set_quality. Reapply gfx.apply_budgets() after those host writes if overriding shadows on that route. The integration owner may instead remove its redundant shadow assignment. Host F2 is otherwise unchanged.
+
+### Shader defaults
+
+- forest_sky uses the CC0 [panorama](../assets/graphics/PROVENANCE.md), azimuth −0.22 radians, exposure 0.46 and the region mist color. Hue-preserving peak compression is stronger in the visible sky than the reflection cubemap. Filmic white is 6.4. The key is 1.72 dry to .51 wet, with .72 Compatibility or .77 Forward+ sky fill. Fog density is .0075 dry to .0215 wet.
+- wind_dir is normalized world XZ, default (1,0). Shader wind defaults to 1 and the bound manager starts at .75. Grass derives normals from blade orientation and bend. Root and tip are sRGB (.055,.13,.066) and (.62,.67,.27). Tree sway_m is .19 and instance_tint defaults false. Tree and grass share gust speed and direction.
+- Water grain is seamless mipmapped noise. deep defaults to (.04,.27,.29), haze to (.87,.64,.53) before binding. Ripple contrast fades between 8 and 58 m. Roughness rises from .115 to .24 plus .025 times wind. Reflective highlights come from the shared sky and key with a small grazing tint. No screen copy, planar render or SSR is required.
+
+
 ## Golden-hour forest study
 
 See [measured results and matched gameplay captures](../tests/graphics/RESULTS.md).
@@ -84,10 +127,10 @@ Binding replaces the camera environment and controls the existing light, viewpor
 
 | Tier | 3D scale | Sun shadow range | Grass density / cutoff | Cloud octaves |
 |---|---:|---:|---:|---:|
-| Low | 70% | off | 25% / 16 m | 2 |
-| Medium | 85% | 28 m | 50% / 26 m | 3 |
-| High | 100% | 55 m | 80% / 42 m | 4 |
-| Ultra | 100% | 90 m | 100% / 65 m | 5 |
+| Low | 70% | off | 18% / 16 m | 2 |
+| Medium | 85% | 20 m | 42% / 26 m | 3 |
+| High | 100% | 34 m | 72% / 42 m | 4 |
+| Ultra | 100% | 60 m | 100% / 65 m | 5 |
 
 Start Intel HD 5500 with Compatibility and Low. Profile on hardware before choosing a resolution. High and Ultra enable glow. Mesh LOD requires meshes with generated LODs. Group grass into small spatial patches so the renderer can cull each batch independently.
 
