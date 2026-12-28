@@ -36,6 +36,13 @@ func _ready():
 		gfx.bind(game.cam,game.sun)
 	gfx.set_quality(2)
 	gfx.golden_hour()
+	gfx.set_wind(Vector2(.86,-.5),.95)
+	if combined:
+		game.region_loaded.connect(dress_crowns)
+		for id in game.loaded:
+			dress_crowns(id,game.loaded[id])
+	else:
+		gfx.ground_contact(game.hero)
 	if testing:
 		await measure()
 
@@ -79,5 +86,40 @@ func measure():
 	assert(gfx.set_focus(4) == (renderer == "forward_plus"))
 	await capture("focus")
 	gfx.set_focus(4,false)
+	var anchor = game.player if combined else game.hero
+	var p = gfx.sparks(anchor.global_position+Vector3(.65,1,-.3), Vector3.UP)
+	await RenderingServer.frame_post_draw
+	await get_tree().create_timer(.85).timeout
+	assert(not is_instance_valid(p))
+	game.process_mode = Node.PROCESS_MODE_INHERIT
+	gfx.golden_hour(0)
+	var start_z: float = anchor.position.z
+	var move := InputEventKey.new()
+	move.keycode = KEY_W
+	move.physical_keycode = KEY_W
+	move.pressed = true
+	Input.parse_input_event(move)
+	for i in 24:
+		await get_tree().physics_frame
+	move.pressed = false
+	Input.parse_input_event(move)
+	await get_tree().physics_frame
+	assert(anchor.position.z < start_z - .2)
+	print("Walked ",start_z-anchor.position.z," metres")
+	await capture("walk")
+	game.queue_free()
+	if not combined:
+		gfx.queue_free()
+	set_process(false)
+	for i in 3:
+		await RenderingServer.frame_post_draw
 	print("PASS forest")
 	get_tree().quit()
+
+# Adapter for the reference build only. World provides the actual canopy meshes.
+func dress_crowns(id, tile):
+	var canopy = gfx.tree_material(Color(game.COLORS[id]))
+	for node in tile.get_children():
+		if node is MeshInstance3D and node.mesh is CylinderMesh and node.scale.is_equal_approx(Vector3(4,2.4,4)):
+			node.material_override = canopy
+			node.extra_cull_margin = .7

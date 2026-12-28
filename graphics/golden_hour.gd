@@ -7,6 +7,8 @@ var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 var optics := CameraAttributesPractical.new()
 var previous: CameraAttributes
 var region := 0
+var last_weather := -1.0
+var last_region := -1
 
 func install(gfx) -> void:
 	previous = gfx.view.attributes
@@ -30,8 +32,8 @@ func install(gfx) -> void:
 	env.ssao_radius = .62
 	env.ssao_intensity = 1.25
 	gfx.sun.shadow_blur = 1.45
-	gfx.sun.shadow_normal_bias = .75
-	gfx.sun.shadow_bias = .035
+	gfx.sun.shadow_normal_bias = 1.5
+	gfx.sun.shadow_bias = .09
 	configure(gfx)
 	update(gfx)
 
@@ -44,6 +46,10 @@ func configure(gfx) -> void:
 
 func update(gfx) -> void:
 	var wet: float = gfx.weather
+	if last_region == region and last_weather == wet and gfx.env.fog_light_color == sky_material.get_shader_parameter("mist"):
+		return
+	last_region = region
+	last_weather = wet
 	var elevation := atan(tan(PI*(.5-142.5/512.))/3.)
 	var ray := Vector3(sin(AZIMUTH)*cos(elevation),sin(elevation),-cos(AZIMUTH)*cos(elevation))
 	var sun: DirectionalLight3D = gfx.sun
@@ -53,7 +59,7 @@ func update(gfx) -> void:
 	var env: Environment = gfx.env
 	env.ambient_light_color = Color("c6daff")
 	env.ambient_light_energy = .63 if forward else .62
-	env.fog_density = .012 + wet*.016
+	env.fog_density = .009 + wet*.016
 	env.fog_light_color = Color("c6cfda").lerp(Color(TINT[region]),.52).lerp(Color("8296ae"),wet*.6)
 	sky_material.set_shader_parameter("mist",env.fog_light_color)
 	gfx.surfaces.water.set_shader_parameter("haze",env.fog_light_color)
