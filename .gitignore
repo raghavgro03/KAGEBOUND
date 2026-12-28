@@ -1,0 +1,9 @@
+.godot/
+.agents/
+.aws/
+.codex/
+.env
+.env.*
+__pycache__/
+*.blend1
+/build/
