@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>Kagebound · Looking Glass</title>
+  <style>
+    body {
+      margin: 0;
+      background: #171828;
+      color: #ffe8c2;
+    }
+    canvas {
+      display: block;
+    }
+    footer {
+      position: fixed;
+      bottom: 4%;
+      left: 4%;
+      right: 4%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-shadow: 0 1px 4px black;
+    }
+    strong {
+      letter-spacing: 0.32em;
+      font: normal 16px Georgia;
+      letter-spacing: 0.32em;
+      margin-right: auto;
+    }
+    button {
+      cursor: pointer;
+      background: #17142499;
+      border: 1px solid #ffedc966;
+      color: inherit;
+      border-radius: 3px;
+      padding: 9px 14px;
+    }
+    @media (max-width: 540px) {
+      strong {
+        display: none;
+      }
+    }
+  </style>
+  <body>
+    <footer>
+      <strong>KAGEBOUND</strong><button id="replay">Replay pullback</button
+      ><button id="motion">Pause</button>
+    </footer>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
