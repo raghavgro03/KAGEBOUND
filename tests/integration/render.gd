@@ -26,6 +26,7 @@ func run():
 			times.append((now-previous)*.001)
 			previous = now
 		times.sort()
+		preload("res://tests/integration/stats.gd").report(times,root)
 		print("Final frame calls ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," primitives ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 		print("SIZE ",root.size," p50 ",times[14]," p95 ",times[28]," max ",times[-1]," >33ms ",times.filter(func(x):return x>33.33).size()," fps ",30000.0/times.reduce(func(a,b):return a+b)," peak static ",OS.get_static_memory_peak_usage())
 		quit()

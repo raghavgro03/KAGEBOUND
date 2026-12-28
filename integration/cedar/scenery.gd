@@ -9,6 +9,42 @@ var surfaces
 var hue: Color
 var max_batch_us := 0
 
+const PAIRS = {"Spray":"Distant","Bark":"BarkFar","Roof":"RoofFar","Cedar":"CedarFar"}
+const SPLIT = [11,15,19,25]
+const LIMIT = [48,60,78,90]
+var detail := 2
+var cell_override := 0
+
+func _enter_tree():
+	add_to_group("cedar_quality")
+	cell_override = clampi(get_tree().get_meta("cedar_cell",0),0,80)
+	apply_detail(get_tree().get_meta("cedar_detail",2))
+
+func apply_detail(level: int):
+	detail = clampi(level,0,3)
+	for group in get_children():
+		if group.has_meta("piece"):
+			set_range(group)
+
+func set_range(group: MultiMeshInstance3D):
+	var key = group.get_meta("piece")
+	var lod = group.get_meta("lod")
+	var simple = detail==0 and key in ["Roof","Cedar"]
+	var end = 90 if key=="Ridge" else LIMIT[detail]
+	group.visible = not (simple and lod==0)
+	group.visibility_range_begin = SPLIT[detail] if lod==1 and not simple else 0
+	group.visibility_range_end = SPLIT[detail] if lod==0 or key in ["Sedge","Track"] else end
+
+func surface(key,part):
+	if surfaces:
+		if surfaces.get(key):
+			return surfaces[key]
+		if key in ["Spray","Fir","Wisteria"] and surfaces.get("canopy"):
+			return surfaces.canopy
+		if key=="Sedge" and surfaces.get("foliage"):
+			return surfaces.foliage
+	return finish(part)
+
 static func prepare():
 	if not meshes.is_empty():
 		return
@@ -28,11 +64,18 @@ static func finish(key):
 		m.vertex_color_use_as_albedo = true
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.roughness = .21 if key in ["Falls","Deck"] else .88
+		if key in ["Cedar","CedarFar","Hall","Bark","BarkFar","Torii","Deck"]:
+			weather(m)
+			m.uv1_world_triplanar = false
+			m.uv1_scale = Vector3(2.5,.105,2.5) if key!="Deck" else Vector3(.105,2.5,2.5)
+			m.albedo_color = Color(1.37,1.31,1.24)
 		finishes[key] = m
 	return finishes[key]
 
 func put(key, pos, scale_by=Vector3.ONE, yaw=0.0, color=Color.WHITE):
-	var cell = 12 if key in ["Roof","Cedar"] else 26
+	var cell = 26
+	if PAIRS.has(key):
+		cell = cell_override if cell_override else 12
 	var zone = Vector2i(floor(pos.x/cell),floor(pos.z/cell))
 	var id = [key,zone]
 	if not batches.has(id):
@@ -68,32 +111,9 @@ func _process(_delta):
 	max_batch_us = maxi(max_batch_us,Time.get_ticks_usec()-start)
 	set_process(not pending.is_empty())
 
-var detail := 2
-
-func _enter_tree():
-	add_to_group("cedar_quality")
-	apply_detail(get_tree().get_meta("cedar_detail",2))
-
-func apply_detail(level:int):
-	detail = clampi(level,0,3)
-	for batch in get_children():
-		if batch.has_meta("piece"):
-			set_range(batch,detail)
-
-# Switch both halves of a batch together, including batches streamed after F2.
-func set_range(batch:MultiMeshInstance3D,level:int):
-	var key = batch.get_meta("piece")
-	var lod = batch.get_meta("lod")
-	var split = [11,15,19,25][level]
-	var end = [48,60,78,90][level] if key!="Ridge" else 90
-	var simple = level==0 and key in ["Roof","Cedar"]
-	batch.visible = not (simple and lod==0)
-	batch.visibility_range_begin = split if lod==1 and not simple else 0
-	batch.visibility_range_end = split if lod==0 or key in ["Sedge","Track"] else end
-
 func emit_batch(id):
 	var key = id[0]
-	var far = {"Spray":"Distant","Roof":"RoofFar","Cedar":"CedarFar"}.get(key)
+	var far = PAIRS.get(key)
 	var choices = [key,far] if far else [key]
 	for part in choices:
 		var data := MultiMesh.new()
@@ -107,14 +127,10 @@ func emit_batch(id):
 			data.set_instance_color(i,item[1])
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = data
-		group.material_override = finish(part)
-		if surfaces and key in ["Spray","Fir","Wisteria"] and surfaces.get("canopy"):
-			group.material_override = surfaces.canopy
-		elif surfaces and key=="Sedge" and surfaces.get("foliage"):
-			group.material_override = surfaces.foliage
+		group.material_override = surface(key,part)
 		group.set_meta("piece",key)
 		group.set_meta("lod",choices.find(part) if far else -1)
-		set_range(group,detail)
+		set_range(group)
 		if part in ["Sedge","Track","Distant","Falls"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group)
@@ -123,7 +139,8 @@ func emit_batch(id):
 # Local fallback. Triplanar sampling keeps the same grain scale across seams.
 static var grain: ImageTexture
 static func weather(m: StandardMaterial3D):
-	if m.albedo_texture: return
+	if m.albedo_texture:
+		return
 	if grain == null:
 		var noise := FastNoiseLite.new()
 		noise.seed = 317
@@ -145,6 +162,15 @@ static func weather(m: StandardMaterial3D):
 func regional(id: int, road: bool):
 	# Elevated and lateral accents only. The center strip stays open.
 	verge(id,road)
+	# Break up the straight verge with staggered low clumps below eye level.
+	for side in [-1,1]:
+		for j in 9:
+			var z0 = -14.5+j*1.27
+			var p0 = Vector3(side*(4.9+.21*sin(j*3) if road else 3.45+.65*cos(j+id)),0,z0)
+			var cover = Color("889459").lerp(hue,.32)
+			put("Sedge",p0,Vector3(1.4,.57+.21*cos(j),1.1),j*1.8,cover)
+			if j%3==0:
+				put("Crag",p0+Vector3(side*.57,-.1,0),Vector3(.69,.52,.75),j)
 	var z = -22 if road else -31
 	var x = 12 if road else 19
 	match id:

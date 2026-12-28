@@ -1,4 +1,4 @@
-extends "res://world/world_manager.gd"
+extends "res://integration/cedar/stream.gd"
 
 const Combat = preload("res://integration/combat/contacts.gd")
 const Legacy = preload("res://world.gd")
@@ -61,6 +61,8 @@ func _ready():
 	camera.look_at(player.global_position + Vector3(.4,1,-.65))
 
 func dress_region(id,tile):
+	if tile.has_meta("dressed"): return
+	tile.set_meta("dressed",true)
 	preload("res://integration/cedar/dress.gd").tile(tile,COLORS[id],gfx.surfaces)
 	preload("res://integration/presentation.gd").dress_npcs(tile)
 	for node in tile.get_children():
@@ -91,10 +93,24 @@ func orbit(dt=1.0/60):
 	shoulder.follow(camera,player,yaw,pitch,zoom,dt,false,enemy.body if fight else null)
 	champion.visible = shoulder.length_m>.82
 
+var pad = preload("res://integration/pad.gd").new()
+
+func axis(a,b):
+	var stick = pad.direction()
+	if stick!=Vector2.ZERO:
+		return stick.x if a==KEY_D else stick.y
+	return super(a,b)
+
 func direction():
 	return Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,yaw)
 
 func _input(event):
+	if event is InputEventJoypadMotion:
+		pad.motion(event)
+		return
+	if event is InputEventJoypadButton:
+		event = pad.button(event,false,true)
+		if not event: return
 	if not player: return
 	var notice = shoulder.setting(event)
 	if notice:
@@ -276,6 +292,10 @@ func warnings():
 	marker.surface_end()
 
 func _physics_process(dt):
+	var look = pad.orbit(dt)
+	if not panel.visible and look!=Vector2.ZERO:
+		if not fight or not hero.target: yaw -= look.x
+		pitch = clampf(pitch+look.y,.04,.8)
 	var origin=player.position
 	var v=direction()
 	if not fight:

@@ -521,7 +521,15 @@ func show_page():
  img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/%02d.jpg"%page))
  book.texture=ImageTexture.create_from_image(img)
  caption.text="   %02d / 32     Left / Right   Browse      Esc   Close"%(page+1)
+var pad = preload("res://integration/pad.gd").new()
+
 func _input(ev):
+ if ev is InputEventJoypadMotion:
+  pad.motion(ev)
+  return
+ if ev is InputEventJoypadButton:
+  ev=pad.button(ev,state!="play",false)
+  if not ev: return
  if ev is InputEventKey and ev.pressed and not ev.echo:
   if state=="title" and ev.keycode==KEY_J and not gallery:
    get_tree().change_scene_to_file("res://journey.tscn")
@@ -623,6 +631,8 @@ func _input(ev):
      ult=0
      hp=mini(100,hp+14)
 func move_dir():
+ var stick=pad.direction()
+ if stick!=Vector2.ZERO: return Vector3(stick.x,0,stick.y).rotated(Vector3.UP,yaw)
  return Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,yaw)
 func pose(bone,x,y=0.0):
  var index=rig.find_bone(bone)
@@ -634,6 +644,10 @@ func walk(p,moving):
  p.get_node("right").rotation.x=-a
 func _physics_process(dt):
  if state!="play": return
+ var look=pad.orbit(dt)
+ if cinematic<=0 and look!=Vector2.ZERO:
+  yaw=wrapf(yaw-look.x,-PI,PI)
+  pitch=clampf(pitch+look.y,.065,.65)
  if cinematic>0:
   cinematic=maxf(0,cinematic-dt)
   hero.visible=false

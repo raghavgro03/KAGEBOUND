@@ -16,18 +16,21 @@ func install(gfx) -> void:
 	sky_material.set_shader_parameter("panorama", load("res://integration/light/forest_slope_1k.hdr"))
 	sky_material.set_shader_parameter("azimuth", AZIMUTH)
 	var env: Environment = gfx.env
+	# Keep the reflection allocation stable during quality changes and scene exit.
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky.sky_material = sky_material
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL if forward else Sky.PROCESS_MODE_QUALITY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 5.5
+	env.tonemap_white = 6.4
 	env.adjustment_saturation = 1.015
-	env.adjustment_contrast = 1.025
-	env.fog_sky_affect = .22
+	env.adjustment_contrast = 1.01
+	env.fog_sky_affect = .24
 	env.fog_height = 1.2
-	env.fog_height_density = .025
-	env.glow_intensity = .22
-	env.glow_hdr_threshold = 1.45
+	env.fog_height_density = .046
+	env.fog_sun_scatter = .16
+	env.glow_intensity = .14
+	env.glow_hdr_threshold = 1.8
 	env.ssao_radius = .62
 	env.ssao_intensity = 1.25
 	gfx.sun.shadow_blur = 1.45
@@ -37,11 +40,10 @@ func install(gfx) -> void:
 	update(gfx)
 
 func configure(gfx) -> void:
-	gfx.env.sky.radiance_size = Sky.RADIANCE_SIZE_64 if gfx.quality == 0 else Sky.RADIANCE_SIZE_128
-	gfx.env.ssao_enabled = forward and gfx.quality >= 2
-	gfx.env.glow_enabled = gfx.quality >= 2
-	gfx.env.glow_intensity = .22
-	gfx.sun.light_angular_distance = .45 if forward and gfx.quality >= 2 else 0.0
+	gfx.env.ssao_enabled = forward and gfx.screen_level >= 2
+	gfx.env.glow_enabled = gfx.screen_level >= 2
+	gfx.env.glow_intensity = .14
+	gfx.sun.light_angular_distance = .35 if forward and gfx.shadow_level >= 2 else 0.0
 
 func update(gfx) -> void:
 	var wet: float = gfx.weather
@@ -54,12 +56,12 @@ func update(gfx) -> void:
 	var sun: DirectionalLight3D = gfx.sun
 	sun.look_at(sun.global_position - ray)
 	sun.light_color = Color("ffdaaa").lerp(Color("ffeada"),wet)
-	sun.light_energy = lerpf(2.05,.55,wet)
+	sun.light_energy = lerpf(1.72,.51,wet)
 	var env: Environment = gfx.env
-	env.ambient_light_color = Color("c6daff")
-	env.ambient_light_energy = .63 if forward else .62
-	env.fog_density = .009 + wet*.016
-	env.fog_light_color = Color("c6cfda").lerp(Color(TINT[region]),.52).lerp(Color("8296ae"),wet*.6)
+	env.ambient_light_color = Color("c3d7fa")
+	env.ambient_light_energy = .77 if forward else .72
+	env.fog_density = .0075 + wet*.014
+	env.fog_light_color = Color("c6cfda").lerp(Color(TINT[region]),.38).lerp(Color("8296ae"),wet*.6)
 	sky_material.set_shader_parameter("mist",env.fog_light_color)
 	gfx.surfaces.water.set_shader_parameter("haze",env.fog_light_color)
 

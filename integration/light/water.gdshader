@@ -12,11 +12,12 @@ void vertex(){
 void fragment(){
 	vec2 uv=p*vec2(.095,.29);
 	vec2 n=vec2(texture(grain,uv-wind_dir*TIME*.036).r,texture(grain,uv.yx-wind_dir.yx*TIME*.055).r)-.5;
-	vec3 wave=normalize(vec3(n*wind*.54,1.));
+	float fade=1.-smoothstep(8.,58.,length(VERTEX));
+	vec3 wave=normalize(vec3(n*wind*mix(.08,.41,fade),1.));
 	NORMAL=normalize(TANGENT*wave.x+BINORMAL*wave.y+NORMAL*wave.z);
 	float f=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
-	ALBEDO=mix(deep,haze,f);
-	EMISSION=haze*f*.25;
-	ROUGHNESS=.13;
-	SPECULAR=.88;
+	ALBEDO=mix(deep,haze,f*.22);
+	EMISSION=haze*f*.045;
+	ROUGHNESS=mix(.24,.115,fade)+.025*wind;
+	SPECULAR=.57;
 }

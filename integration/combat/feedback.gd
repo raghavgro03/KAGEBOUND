@@ -9,13 +9,24 @@ signal clip_phase(actor, action, phase, progress)
 const AURAS = ["65edff","53f7ce","ff602c","acf2ae","a6caff","ffaf59","ff89ae","ffe795"]
 var graphics
 var views := {}
+const MAX_SPARKS = 48
+const MAX_POINTS = 16
+const WINDOWS = {"Cut1":Vector2(0.25,0.73),"Cut2":Vector2(0.20,0.75),"Cut3":Vector2(0.31,0.79)}
 var sparks := []
+var spare := []
+var drawing := false
 var geometry := ImmediateMesh.new()
 var ink := StandardMaterial3D.new()
 var manager
 
 func bind(combat, gfx = null):
+	if manager == combat: return
+	assert(manager == null)
 	manager = combat
+	for i in MAX_SPARKS:
+		spare.append({"p":Vector3.ZERO,"v":Vector3.ZERO,"life":0.0,"tint":Color.WHITE})
+	manager.died.connect(_death)
+	manager.victory.connect(_finish)
 	graphics = gfx
 	manager.contact_confirmed.connect(_impact)
 	manager.animation_requested.connect(_request)
@@ -29,11 +40,21 @@ func bind(combat, gfx = null):
 	ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
 
+func _death(actor):
+	if actor.hostile: unregister(actor)
+	else: _finish(actor)
+
+func _finish(_actor):
+	for a in views.keys(): unregister(a)
+
 func register(actor, pivot: Node3D, animator = null, blade = null):
 	assert(pivot != actor.body and actor.body.is_ancestor_of(pivot))
 	if views.has(actor): unregister(actor)
+	var points = []
+	for i in MAX_POINTS:
+		points.append({"end":Vector3.ZERO,"grip":Vector3.ZERO,"life":0.0})
 	views[actor] = {"pivot":pivot,"rest":pivot.transform,"anim":animator,"blade":blade,
-		"base":blade.transform if blade else Transform3D.IDENTITY,"trail":[],
+		"base":blade.transform if blade else Transform3D.IDENTITY,"trail":[],"points":points,"cut":1,
 		"clip":"","action":"","hold":0.0,"kick":Vector3.ZERO,"life":0.0,"phase":"","speed":null}
 
 func _freeze(v):
@@ -53,6 +74,7 @@ func _release(v):
 	v.clip = ""
 	v.action = ""
 	if is_instance_valid(v.blade): v.blade.transform = v.base
+	v.points.append_array(v.trail)
 	v.trail.clear()
 
 func unregister(actor):
@@ -74,14 +96,32 @@ func _request(a, action):
 		return
 	v.action = action
 	v.phase = ""
-	var cut = ["Light","Combo","Heavy"][clampi(a.chain-1,0,2)]
-	var clip = {"light":cut,"heavy":"Heavy","counter":"Combo","skill":"Cast",
+	v.cut = 3 if action == "heavy" or a.hostile else (2 if action == "counter" else clampi(a.chain,1,3))
+	var forest = is_instance_valid(v.anim) and v.anim.has_method("socket_world")
+	var light = ["Light","Combo","Heavy"][v.cut-1] if forest else "Light"
+	var clip = {"light":light,"heavy":"Heavy","counter":"Combo" if forest else "Light","skill":"Cast",
 		"ultimate":a.id+"Ultimate"}.get(action,"Heavy")
-	if is_instance_valid(v.anim) and v.anim.play(clip):
+	# A blend cannot advance while the player clock is held for absolute seeks.
+	var started = false
+	if forest and v.anim.has_method("perform") and v.anim.player.has_animation("Cut1"):
+		started = v.anim.perform("Cut3" if action == "ultimate" else clip,0.0,0.0)
+	elif is_instance_valid(v.anim):
+		started = v.anim.play(clip)
+	if started:
 		v.clip = v.anim.player.assigned_animation
 		_freeze(v)
 		v.anim.player.seek(0,true)
 	_sample(a,v)
+
+func _shower(position,normal,count,tint):
+	for i in mini(count,spare.size()):
+		var s = spare.pop_back()
+		var angle = i * 2.39996
+		s.p = position
+		s.v = Vector3(cos(angle),sin(angle)+0.55,sin(2*angle)) * (1.9+i%5) + normal
+		s.life = 0.14+0.012*(i%8)
+		s.tint = tint
+		sparks.append(s)
 
 func _impact(e):
 	camera_impact.emit(0.0 if reduced_motion else e.intensity,e)
@@ -93,29 +133,29 @@ func _impact(e):
 			_sample(a,v)
 		_freeze(v)
 		v.hold = maxf(v.hold,lerpf(stop_min,stop_max,e.intensity))
+		if e.outcome == "block": v.hold *= 0.72
 		var force = 1.0 if a == e.target else -0.24
 		if e.outcome == "parry": force = -1.25 if a == e.attacker else 0.22
+		if e.outcome == "block": force = 0.35 if a == e.target else -0.76
 		v.kick = a.body.global_basis.inverse() * e.direction * force * e.intensity
 		v.life = 0.18
 	if e.outcome == "parry":
 		if views.has(e.target) and is_instance_valid(views[e.target].anim):
 			var anim = views[e.target].anim
-			if anim.play("PerfectParry"):
+			var played = anim.perform("Parry",0.0,0.0) if anim.has_method("perform") and anim.player.has_animation("Parry") else anim.play("PerfectParry")
+			if played:
 				anim.player.seek(anim.player.get_animation(anim.player.assigned_animation).length*0.5,true)
 		if is_instance_valid(graphics) and graphics.has_method("sparks"):
 			graphics.sparks(e.position,e.direction,e.intensity)
 			return
-		for i in 19:
-			var angle = i * 2.39996
-			var velocity = Vector3(cos(angle),sin(angle)+0.55,sin(2*angle)) * (1.9 + i%5)
-			sparks.append({"p":e.position,"v":velocity,"life":0.14+0.012*(i%8)})
+		_shower(e.position,-e.direction,19,Color(1,0.83,0.38))
+	elif e.outcome in ["block","guard_break"]:
+		_shower(e.position,-e.direction,6 if e.outcome == "block" else 13,Color("ffa657"))
+	elif e.action == "counter":
+		_shower(e.position,e.direction,9,Color("c0f4ff"))
 	elif e.action in ["skill","ultimate"] and not is_instance_valid(graphics):
-		# Journey already emits its elemental burst on the cast cue.
 		var element = manager.Elements.NAMES.keys().find(e.attacker.id)
-		if element>=0:
-			for i in 12:
-				var velocity = Vector3(3,1+i%3,0).rotated(Vector3.UP,TAU*i/12)
-				sparks.append({"p":e.position,"v":velocity,"life":0.19,"tint":Color(AURAS[element])})
+		if element >= 0: _shower(e.position,e.direction,12,Color(AURAS[element]))
 
 func _sample(a,v):
 	var t = a.startup if v.phase == "windup" and a.age >= a.startup else a.age
@@ -128,12 +168,16 @@ func _sample(a,v):
 		var player = v.anim.player
 		if player.assigned_animation == v.clip:
 			player.seek(player.get_animation(v.clip).length * ratio,true)
-	var side = -1 if a.chain == 2 else 1
-	var sweep = clampf((t-a.startup+0.075)/0.18,0,1)
+	var side = -1 if v.cut == 2 else 1
+	var window = WINDOWS["Cut%d" % v.cut]
+	var sweep = clampf(inverse_lerp(window.x,window.y,ratio),0,1)
 	if is_instance_valid(v.blade):
 		var arc = side * lerpf(-1.1,1.25,smoothstep(0,1,sweep))
 		v.blade.transform = v.base
-		v.blade.rotation = Vector3(-0.9 - 0.9*sweep,arc,0)
+		if v.cut == 3:
+			v.blade.rotation = Vector3(-0.22-1.96*sweep,arc*0.28,0)
+		else:
+			v.blade.rotation = Vector3(-0.9 - 0.9*sweep,arc,0)
 	if reduced_motion or a.move in ["skill","ultimate"] or sweep <= 0 or sweep >= 1: return
 	var grip = a.body.global_position + Vector3.UP*1.15
 	var end = grip + a.forward().rotated(Vector3.UP,side*(sweep-0.5)*2.4)*1.7
@@ -148,12 +192,27 @@ func _sample(a,v):
 			grip = weapon.origin
 			end = weapon * Vector3.UP*1.25
 			var tip = rig.find_bone("Tip")
-			if tip>=0: end = (rig.global_transform * rig.get_bone_global_pose(tip)).origin
-	v.trail.append({"end":end,"grip":grip,"life":0.085})
+			if tip >= 0: end = (rig.global_transform * rig.get_bone_global_pose(tip)).origin
+	if not v.trail.is_empty() and v.trail.back().end.is_equal_approx(end): return
+	var sample = v.points.pop_back() if not v.points.is_empty() else v.trail.pop_front()
+	sample.age = a.age
+	sample.basis_at_sample = v.pivot.global_transform
+	sample.end = end
+	sample.grip = grip
+	sample.life = 0.085
+	v.trail.append(sample)
+
+func _vertex(point, color):
+	if not drawing:
+		geometry.surface_begin(Mesh.PRIMITIVE_TRIANGLES,ink)
+		drawing = true
+	geometry.surface_set_color(color)
+	geometry.surface_add_vertex(to_local(point))
 
 func _process(dt):
 	if not is_instance_valid(manager): return
-	var vertices = []
+	geometry.clear_surfaces()
+	drawing = false
 	for a in views.keys():
 		var v = views[a]
 		if not is_instance_valid(v.pivot) or not manager.fighters.has(a):
@@ -164,6 +223,7 @@ func _process(dt):
 		if reduced_motion:
 			v.life = 0
 			v.hold = 0
+			v.points.append_array(v.trail)
 			v.trail.clear()
 		if v.hold <= 0:
 			if v.clip == "": _thaw(v)
@@ -171,39 +231,50 @@ func _process(dt):
 			if v.action != "": _sample(a,v)
 		v.hold = maxf(0,v.hold-dt)
 		var impulse = v.kick * pow(v.life/0.18,2)
+		if a.roll > 0 and not reduced_motion:
+			impulse += a.body.global_basis.inverse()*a.direction*sin(PI*a.roll/0.36)*0.85
 		v.pivot.transform = v.rest
 		v.pivot.position += impulse * 0.105
 		v.pivot.rotate_x(impulse.z*0.22)
 		v.pivot.rotate_z(-impulse.x*0.22)
+		# Recoil is visual. Move only the newest tip with this pose, leaving history in world space.
+		if not v.trail.is_empty() and v.trail.back().age == a.age:
+			var newest = v.trail.back()
+			var delta = v.pivot.global_transform * newest.basis_at_sample.affine_inverse()
+			newest.end = delta * newest.end
+			newest.grip = delta * newest.grip
+			newest.basis_at_sample = v.pivot.global_transform
 		if v.hold <= 0:
 			for point in v.trail: point.life -= dt
-		while not v.trail.is_empty() and v.trail[0].life <= 0: v.trail.pop_front()
+		while not v.trail.is_empty() and v.trail[0].life <= 0: v.points.append(v.trail.pop_front())
 		for i in range(1,v.trail.size()):
 			var p = v.trail[i-1]
 			var q = v.trail[i]
 			var near_p = p.end.lerp(p.grip,p.life*3.5)
 			var near_q = q.end.lerp(q.grip,q.life*3.5)
-			var color = Color(0.48,0.83,1,q.life*11)
-			for point in [p.end,q.end,near_q,p.end,near_q,near_p]:
-				vertices.append([point,color])
-	if reduced_motion: sparks.clear()
-	for s in sparks.duplicate():
+			var color = Color("b3faff") if v.action == "counter" else Color("87cefa")
+			if v.cut == 3: color = Color("ffe2ab")
+			color.a = q.life * 10
+			var edge = Color(color,0.03)
+			_vertex(p.end,color)
+			_vertex(q.end,color)
+			_vertex(near_q,edge)
+			_vertex(p.end,color)
+			_vertex(near_q,edge)
+			_vertex(near_p,edge)
+	var camera = get_viewport().get_camera_3d()
+	var axis = camera.global_basis.z if camera else Vector3.BACK
+	for i in range(sparks.size()-1,-1,-1):
+		var s = sparks[i]
 		s.life -= dt
-		if s.life <= 0:
-			sparks.erase(s)
+		if s.life <= 0 or reduced_motion:
+			spare.append(s)
+			sparks.remove_at(i)
 			continue
 		s.v.y -= 16*dt
 		s.p += s.v*dt
-		var camera = get_viewport().get_camera_3d()
-		var axis = camera.global_basis.z if camera else Vector3.BACK
 		var cross = s.v.cross(axis).normalized()*0.023
-		vertices.append([s.p+cross,s.get("tint",Color(1,0.87,0.42))])
-		vertices.append([s.p-cross,s.get("tint",Color(1,0.7,0.2))])
-		vertices.append([s.p-s.v*0.055,Color(s.get("tint",Color(1,0.16,0)),0.05)])
-	geometry.clear_surfaces()
-	if vertices.is_empty(): return
-	geometry.surface_begin(Mesh.PRIMITIVE_TRIANGLES,ink)
-	for vertex in vertices:
-		geometry.surface_set_color(vertex[1])
-		geometry.surface_add_vertex(to_local(vertex[0]))
-	geometry.surface_end()
+		_vertex(s.p+cross,s.tint)
+		_vertex(s.p-cross,s.tint)
+		_vertex(s.p-s.v*0.055,Color(s.tint,0.05))
+	if drawing: geometry.surface_end()

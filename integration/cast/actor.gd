@@ -58,6 +58,8 @@ func perform(clip: StringName, seconds := 0.0, blend := 0.30) -> bool:
 
 func socket_world(socket: StringName) -> Transform3D:
 	if rig:
+		if socket == &"Scabbard":
+			return preload("res://integration/cast/forest_sockets.gd").scabbard_world(rig)
 		var index := rig.find_bone(socket)
 		if index >= 0:
 			return rig.global_transform * rig.get_bone_global_pose(index)
