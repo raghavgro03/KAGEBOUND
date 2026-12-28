@@ -78,7 +78,7 @@ def build(name, low=False):
             z=1.095+i*.054
             oval('Chest',coat,s*.119,-.115,z,.068,.026,.036)
             oval('Chest',gold,s*.135,-.14,z,.007,.007,.007)
-        for i in range(3):
+        for i in range(1 if name=='Ren' else 3):
             x=s*(.048+.063*i)
             z=.52+.07*i+(.06 if s==1 else 0)-.45*L
             tube('Hips',coat if i!=1 else lining,[(x*1.56,-.21,z,.048,.012),(x*1.25,-.205,.72,.055,.026),(x,-.116,.96,.041,.022)],8)
@@ -119,8 +119,8 @@ def build(name, low=False):
         joint(leg,'Hips',x,0,.9);joint(knee,leg,x,-.025,.47);joint(foot,knee,x,0,.13)
         joint(arm,'Chest',s*.238,0,1.36);joint(elbow,arm,s*.356,0,1.1);joint(hand,elbow,s*.39,-.15,.87)
         tube([knee,knee,{knee:.6,leg:.4},leg,leg,leg],lining,[(x,0,z,w,w*1.1) for z,w in [(.36,.069),(.43,.094),(.47,.11),(.55,.133),(.76,.119),(.935,.103)]])
-        tube(leg,coat,[(x*1.35,0,.61-L*.48,.154,.2),(x,0,.88,.137,.157),(x,0,.98,.089,.126)])
-        for i,c in enumerate([gold,silk]):
+        if name!='Ren':tube(leg,coat,[(x*1.35,0,.61-L*.48,.154,.2),(x,0,.88,.137,.157),(x,0,.98,.089,.126)])
+        for i,c in enumerate([] if name=="Ren" else [gold,silk]):
             band(leg,c,x*1.35,.62-L*.48+i*.019,.156,.203,.011)
         band(knee,ink,x,.279,.078,.086,.33)
         for i in range(7):
@@ -129,7 +129,7 @@ def build(name, low=False):
         band(foot,lining,x,.036,.09,.157,.04,-.055)
         cord(arm,coat,(s*.22,0,1.36),(s*.355,0,1.08),.105,.118)
         oval(arm,coat,s*.235,0,1.353,.116,.12,.094)
-        for i in range(3 if W<1.13 else 5):
+        for i in range(0 if name=="Ren" else 3 if W<1.13 else 5):
             for dz,c in [(0,gold),(.013,lining)]:
                 band(arm,c,s*(.265+i*.022),1.369-i*.045+dz,.119,.139,.029)
             for j in [-1,1]:
@@ -143,6 +143,50 @@ def build(name, low=False):
         for i in range(4):
             oval(hand,skin,B.x-s*.02,-.195,.834+.022*i,.036,.023,.012)
         oval(hand,skin,B.x-s*.04,-.162,.895,.023,.037,.02)
+    if name == 'Ren':
+        linen, leather = 'dac19a', '55342b'
+        # Crossed linen underlayer and short open haori.
+        tube('Chest',linen,[(0,-.057,1.057,.167,.104),(0,-.042,1.21,.183,.136),(0,-.018,1.39,.14,.132)])
+        for s in [-1,1]:
+            tube('Chest',coat,[(s*.202,-.028,1.076,.096,.148),(s*.181,-.048,1.214,.087,.144),(s*.134,-.034,1.386,.106,.121)])
+            for i in range(2):
+                cord('Chest',ink if not i else gold,(s*(.071+i*.013),-.164,1.39),(s*(.121+i*.015),-.185,1.085),.016 if not i else .004)
+            for j in range(3):
+                a=j*2*pi/3
+                oval('Chest',gold,s*.156+.017*sin(a),-.189,1.316+.017*cos(a),.012,.008,.013)
+            arm='Arm.R' if s<0 else 'Arm.L'
+            shin='Knee.R' if s<0 else 'Knee.L'
+            leg='Leg.R' if s<0 else 'Leg.L'
+            # Wide sleeves with a wave pattern at the cuff.
+            tube(arm,coat,[(s*.339,0,1.137,.171,.177),(s*.299,0,1.232,.152,.162),(s*.245,0,1.386,.117,.127)])
+            for i in range(36):
+                a=i*pi/18
+                oval(arm,linen,s*.333+.162*cos(a),.169*sin(a),1.18+.016*sin(6*a),.018,.017,.009)
+            band(arm,linen,s*.341,1.13,.173,.179,.016)
+            # Pleated trousers and helical gaiter wraps.
+            tube(leg,lining,[(s*.116,0,.433,.089,.098),(s*.136,0,.513,.144,.156),(s*.141,0,.78,.154,.177),(s*.11,0,.934,.123,.129)])
+            for i in range(64):
+                def wrap(j):
+                    a=j*pi/8
+                    return (s*.116+.09*cos(a),.098*sin(a),.163+.0043*j)
+                cord(shin,linen,wrap(i),wrap(i+1),.017)
+            for j in range(3):
+                band(shin,leather,s*.116,.163+.021*j,.106,.112,.014)
+            for i in range(7):
+                tube('Hair',hair,[(s*(.13+.015*i),.27,1.72+.021*i,.001,.001),(s*.129,.213,1.879,.032,.029),(s*.065,.165,1.943,.024,.021),(0,.105,1.799,.008,.008)],8,1)
+        for i in range(3):
+            cord('Chest',leather if i==0 else linen,(-.096,-.176,1.382-i*.037),(.094,-.186,1.21-i*.037),.008)
+        for j in range(4):
+            band('Hips',linen if j%2 else leather,0,.968+j*.024,.212,.166,.022)
+        oval('Hips',leather,-.201,-.142,.91,.074,.059,.088)
+        oval('Hips','a57746',-.201,-.17,.921,.069,.044,.06)
+        oval('Hips',gold,-.201,-.215,.92,.014,.008,.014)
+        # Lacquered saya, bound to the belt.
+        def sheath(t):
+            return (.229+.076*t,-.145+.91*t,.996-.512*t)
+        cord('Hips',ink,sheath(0),sheath(1),.036,.028)
+        for t in (0,.033,.12,.15,.95,.98):
+            cord('Hips',gold,sheath(t),sheath(t+.017),.037 if t<.2 else .03)
     # Silhouette and ornaments
     if name in ('Goro','Daichi'):
         for i in range(-6,7):
@@ -219,6 +263,13 @@ def weapon(name,cord,tube,oval,g,k,c):
         line(.065,-.285,.02,k)
         for i in range(9):line(.064-.038*i,.057-.038*i,.021,g)
         line(-.28,-.303,.078,g);line(-.302,-.309,.056,c)
+        if name=='Ren':
+            for i in range(18):
+                t=i/18
+                cord(b,'faf9ed',(x,-.31-.92*t,.854+.115*t*t),(x,-.31-.92*(t+1/18),.854+.115*(t+1/18)**2),.005)
+            for i in range(8):
+                a=pi*i/4
+                oval(b,g,x+.081*sin(a),-.293,.87+.081*cos(a),.017,.012,.017)
         if name=='Daichi':
             line(-.3,-.9,.03,k)
             for z in [.72,.79,.87,.95,1.02]:
@@ -415,7 +466,7 @@ def render(scene,name):
     bpy.ops.render.render(write_still=True)
 
 profiles = {
-    'Ren': ('334570','443844','ed9e23','181b32','64dcff',1,1,0),
+    'Ren': ('2b3656','675049','ed9e23','181b32','64dcff',1,1,0),
     'Aya': ('207979','e3f7e9','4fdaca','f6eed6','50ffff',.95,.84,.57),
     'Goro': ('9d3020','412524','ea5526','4b211e','ff7627',1.08,1.28,.1),
     'Sora': ('397562','393632','b5dc97','243233','9cffae',.96,.85,.03),
