@@ -8,6 +8,12 @@ func run():
 	root.add_child(main)
 	current_scene = main
 	assert(main.state=="title")
+	for road in main.land.get_children():
+		var paving = 0
+		for part in road.get_children():
+			if part is MultiMeshInstance3D and part.visible and main.materials.find_key(part.material_override) in ["bba795","ad9c94","cdbba5"]:
+				paving += part.multimesh.instance_count
+		assert(paving==120 and road.has_node("CampaignArt"))
 	assert(main.hero.get_node("Costume").rig.get_bone_count()>9)
 	assert(main.foes[2].p.get_node("Costume").player.has_animation("Transform"))
 	main.key(KEY_ENTER)

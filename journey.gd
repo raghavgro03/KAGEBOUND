@@ -1,12 +1,13 @@
 extends "res://world/world_manager.gd"
 
-const Combat = preload("res://combat/combat_manager.gd")
+const Combat = preload("res://integration/combat/contacts.gd")
 const Legacy = preload("res://world.gd")
-var gfx = preload("res://graphics/graphics_manager.gd").new()
+var gfx = preload("res://integration/light/profile.gd").new()
 var selected=0
 var guardian
-var champion = preload("res://animations/animation_manager.gd").new()
+var champion = preload("res://integration/cast/actor.gd").new()
 var fight
+var feedback
 var hero
 var enemy
 var arena_center: Vector3
@@ -31,12 +32,13 @@ func _ready():
 	add_child(gfx)
 	gfx.bind(camera,find_children("*","DirectionalLight3D",true,false)[0])
 	gfx.day_seconds = 0
+	gfx.golden_hour(8)
 	camera.top_level = true
 	camera.fov = 60
 	camera.near = .08
 	player.add_child(champion)
 	champion.rotation.y = PI
-	if not champion.equip("Ren",true):
+	if not champion.equip("Ren",gfx.quality<2):
 		push_error("Ren requires Godot asset import")
 		return
 	var factory = Legacy.new()
@@ -96,6 +98,7 @@ func _input(event):
 	if not player: return
 	var notice = shoulder.setting(event)
 	if notice:
+		if fight: feedback.reduced_motion = shoulder.reduced
 		notify(notice)
 		return
 	if event is InputEventKey and event.pressed and event.keycode==KEY_V:
@@ -181,7 +184,7 @@ func start_duel(id,location):
 	fight.add_child(body)
 	body.position=location+Vector3(0,.11,-1)
 	body.scale=Vector3.ONE*1.25
-	guardian=preload("res://animations/animation_manager.gd").new()
+	guardian=preload("res://integration/cast/actor.gd").new()
 	body.add_child(guardian)
 	guardian.rotation.y=PI
 	guardian.equip(BOSSES[id],gfx.quality<2)
@@ -191,8 +194,15 @@ func start_duel(id,location):
 	fight.boss_phase_changed.connect(phase_change)
 	fight.animation_requested.connect(animate)
 	fight.visual_effect.connect(effect)
-	fight.damage.connect(_damage)
 	enemy=fight.enemy(body,BOSSES[id],[],1.0,240+20*id)
+	feedback = preload("res://integration/combat/feedback.gd").new()
+	fight.add_child(feedback)
+	# Journey already owns the elemental bursts. Do not request a second burst.
+	feedback.bind(fight)
+	feedback.register(hero,champion,champion)
+	feedback.register(enemy,guardian,guardian)
+	feedback.reduced_motion = shoulder.reduced
+	feedback.camera_impact.connect(func(strength,_event): shoulder.impact(strength))
 	fight.switch_target(hero)
 	champion.play("Draw")
 	guardian.play("Draw")
@@ -205,6 +215,8 @@ func phase_change(actor,phase,title):
 		play_sound(1)
 
 func animate(actor,action):
+	# Feedback owns phase-sampled attacks. Other clips run at authored speed.
+	if actor.move!="" and actor.move==action: return
 	if actor!=hero:
 		guardian.play({"transform":"Transform","death":"Death","stagger":"Stagger"}.get(action,"Heavy"))
 		return
@@ -216,22 +228,20 @@ func animate(actor,action):
 		elif local.z>0: clips.dodge="RollBack"
 	if clips.has(action): champion.play(clips[action])
 
-func _damage(_source,victim,amount):
-	if amount>0:
-		shoulder.impact(1.0 if victim==hero else .58)
-
 func effect(actor,event):
 	if actor==hero and event==Combat.Elements.NAMES[hero.id]:
 		gfx.burst(actor.body.position+Vector3.UP,selected)
 		play_sound(2)
 	elif event=="hit": play_sound(1)
 	elif event=="parry":
-		shoulder.impact(.75)
 		champion.play("PerfectParry")
 		play_sound(2)
 	elif event in ["light","heavy"]: play_sound(0)
 
 func end_duel(won):
+	feedback.unregister(hero)
+	feedback.unregister(enemy)
+	feedback = null
 	for point in loaded[journey.data.stage].points:
 		if point.get_meta("kind")=="boss": point.show()
 	if won:
@@ -290,16 +300,19 @@ func _physics_process(dt):
 		constrain_duel()
 		var moving=enemy.move=="" and enemy.body.position.distance_to(player.position)>2.0
 		var motion="Walk" if moving else "Idle"
-		if not guardian.player.is_playing() or (guardian.player.current_animation in guardian.LOOPS and guardian.player.current_animation!=motion):
+		if enemy.move=="" and (not guardian.player.is_playing() or (guardian.player.current_animation in guardian.LOOPS and guardian.player.current_animation!=motion)):
 			guardian.play(motion)
 		warnings()
 		hud.text="%s   /   %s    HP %d    %s\n%s    HP %d     Stamina %d     Charge %d\nLMB / RMB Attack    F Guard    C Counter    Space Dodge    Q Skill    R Ultimate    Esc Retreat" % [enemy.id,form,enemy.hp,enemy.move,hero.id,hero.hp,hero.stamina,hero.charge]
 		if fight.finished: end_duel(hero.hp>0 and enemy.hp<=0)
 	var clip=champion.player.current_animation
-	if clip in champion.LOOPS or not champion.player.is_playing():
+	if (not fight or hero.move=="") and (clip in champion.LOOPS or not champion.player.is_playing()):
 		var next="Idle" if panel.visible or v==Vector3.ZERO else ("Sprint" if Input.is_key_pressed(KEY_SHIFT) and not fight else "Jog")
+		if champion.forest and next in ["Jog","Sprint"]: next="Walk"
 		if clip!=next: champion.play(next)
 	gfx.hour=journey.data.hour
+	gfx.cinematic.region=current(player.position)
+	gfx.focus(shoulder.length_m+5,shoulder.tracking and not shoulder.reduced)
 	gfx.set_weather(.76 if current(player.position) in [1,2,7] else 0)
 	orbit(dt)
 
@@ -312,7 +325,7 @@ func snapshot(tag):
 
 func verify():
 	for i in 12: await get_tree().physics_frame
-	assert(champion.player.has_animation("RenUltimate") and current(player.position)==8)
+	assert(champion.player.has_animation("Cut3" if champion.forest else "RenUltimate") and current(player.position)==8)
 	if capturing: await snapshot("hana")
 	player.position=center(0)+Vector3(0,.05,-29)
 	stream(player.position)

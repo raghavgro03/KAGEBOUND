@@ -1,11 +1,12 @@
 extends Node
 
-const Actor = preload("res://animations/animation_manager.gd")
-var gfx = preload("res://graphics/graphics_manager.gd").new()
+const Actor = preload("res://integration/cast/actor.gd")
+var gfx = preload("res://integration/light/profile.gd").new()
 
 func bind(game):
 	add_child(gfx)
 	gfx.bind(game.cam,game.sun)
+	gfx.golden_hour(game.stage)
 	gfx.hour = 7.75
 	gfx.day_seconds = 0
 	var rng = RandomNumberGenerator.new()
@@ -54,11 +55,14 @@ func gait(body,walking,running=false):
 		return
 	var player = actor.player
 	var next = ("Sprint" if running else "Jog") if walking else "Idle"
+	if actor.forest and walking: next = "Walk"
 	if player.is_playing() and (player.current_animation==next or player.current_animation not in actor.LOOPS):
 		return
 	player.play(next,.16)
 
 func update(game):
+	gfx.cinematic.region = game.stage
+	gfx.focus(game.shoulder.length_m+4,game.shoulder.tracking and not game.shoulder.reduced)
 	var hero = game.hero
 	gait(hero,game.move_dir().length_squared()>.01,Input.is_key_pressed(KEY_SHIFT))
 	for foe in game.foes:

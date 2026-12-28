@@ -8,6 +8,7 @@ func run():
 	var scene = load("res://world.tscn").instantiate()
 	root.add_child(scene)
 	current_scene = scene
+	scene.auto_run = true
 	scene.key(KEY_ENTER)
 	scene.set_physics_process(false)
 	scene.quality("low" in args)
@@ -17,7 +18,7 @@ func run():
 	if "bench" in args:
 		var times = []
 		var previous = Time.get_ticks_usec()
-		for i in 60:
+		for i in 30:
 			scene.yaw = .24*sin(i*.1)
 			scene.update_cam()
 			await RenderingServer.frame_post_draw
@@ -25,7 +26,7 @@ func run():
 			times.append((now-previous)*.001)
 			previous = now
 		times.sort()
-		print("SIZE ",root.size," p50 ",times[29]," p95 ",times[56]," max ",times[-1]," >33ms ",times.filter(func(x):return x>33.33).size()," fps ",60000.0/times.reduce(func(a,b):return a+b)," peak static ",OS.get_static_memory_peak_usage())
+		print("SIZE ",root.size," p50 ",times[14]," p95 ",times[28]," max ",times[-1]," >33ms ",times.filter(func(x):return x>33.33).size()," fps ",30000.0/times.reduce(func(a,b):return a+b)," peak static ",OS.get_static_memory_peak_usage())
 		quit()
 		return
 	scene.free()

@@ -9,38 +9,13 @@ static func attach(parent,tint):
 	kit.hue = Color(tint)
 	return kit
 
-# Preserve the production road's seeded placements and its scripted boundaries.
 static func road(game,region,id):
-	var kit = attach(region,game.paints[id])
-	for batch in region.get_children():
-		if not batch is MultiMeshInstance3D:
-			continue
-		var key = game.materials.find_key(batch.material_override)
-		match key:
-			"382a36","402738","e4b785","616483","b83325":
-				for i in batch.multimesh.instance_count:
-					var t = batch.multimesh.get_instance_transform(i)
-					var p = t.origin
-					var height = t.basis.y.length()
-					p.y = 0
-					match key:
-						"382a36","402738":
-							kit.plant(p,maxf(4.6,height))
-						"e4b785":
-							kit.home(p,-sign(p.x)*PI/2)
-						"616483":
-							kit.put("Ridge",p,Vector3(11,height*.55,10),i)
-						"b83325":
-							if p.x>0: kit.put("Torii",p*Vector3.BACK,Vector3(4.7/3,1.15,1))
-				batch.hide()
-			"522f35","293049","e37f9a","f9a2af","ffd1cc","be3724","282337":
-				batch.hide()
-			"bba795","ad9c94","cdbba5":
-				Kit.weather(batch.material_override)
-			_:
-				if id in [0,5] and key==game.paints[id]:
-					batch.hide()
-	kit.flush()
+	preload("res://integration/cedar/campaign_art.gd").dress(region,id)
+	# The road batches share materials. Defer recoloring until all have been classified.
+	if id != game.land.get_child_count()-1: return
+	for key in ["bba795","ad9c94","cdbba5"]:
+		if game.materials.has(key):
+			Kit.weather(game.materials[key])
 
 # Replace visual children only. Static bodies, nav meshes and markers stay intact.
 static func tile(region,tint):
@@ -53,6 +28,17 @@ static func tile(region,tint):
 		var key = region.palette.find_key(node.material_override)
 		var p = node.position
 		match key:
+			"77a24a":
+				kit.put("Bamboo",Vector3(p.x,0,p.z),Vector3.ONE,p.x)
+				node.hide()
+			"36462c","bb874a","f3be67","827369","e7ce92":
+				node.hide()
+			"acdfff":
+				kit.put("Ice",Vector3(p.x,0,p.z))
+				node.hide()
+			"bc78da":
+				kit.put("Wisteria",Vector3(p.x,0,p.z+2))
+				node.hide()
 			"483140":
 				kit.plant(Vector3(p.x,0,p.z),p.y*2)
 				node.hide()
@@ -77,4 +63,5 @@ static func tile(region,tint):
 		if abs(i+19)>4 and abs(i)>2:
 			kit.put("Track",Vector3(0,.044,i),Vector3.ONE,0,kit.hue)
 		kit.put("Track",Vector3(i,.055,0),Vector3.ONE,PI/2,kit.hue)
+	kit.regional(region.index,false)
 	kit.flush()

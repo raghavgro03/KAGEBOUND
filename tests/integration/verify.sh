@@ -13,5 +13,6 @@ run_case() {
 run_case "CAMERA PASS" -s tests/integration/camera.gd
 run_case "TITLE / RELOAD / JOURNEY PASS" -s tests/integration/routes.gd
 run_case "JOURNEY INTEGRATION PASS" -- --journey-test
-run_case "COMBAT REPLAYS PASS 17" -s tests/integration/combat/replay.gd
+run_case "Replays 51 .* failures 0" -s tests/integration/combat/replay.gd
 run_case "Layout PASS" -s tests/integration/world/survey.gd
+run_case "Sentry low=true fps=60" -s tests/integration/measure.gd

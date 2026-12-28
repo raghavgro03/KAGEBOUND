@@ -86,12 +86,12 @@ func emit_batch(id):
 		group.material_override = finish(part)
 		if surfaces and key in ["Sedge","Spray"] and surfaces.foliage:
 			group.material_override = surfaces.foliage
-		group.visibility_range_end = 38 if key in ["Sedge","Track"] else 92
+		group.visibility_range_end = 25 if key in ["Sedge","Track"] else 78
 		if far:
 			if part==far:
-				group.visibility_range_begin = 42
+				group.visibility_range_begin = 25
 			else:
-				group.visibility_range_end = 42
+				group.visibility_range_end = 25
 		if part in ["Sedge","Track","Distant","Falls"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group)
@@ -107,6 +107,10 @@ static func weather(m: StandardMaterial3D):
 		noise.frequency = .086
 		noise.fractal_octaves = 5
 		var img = noise.get_seamless_image(256,256)
+		var pixels = img.get_data()
+		for i in pixels.size():
+			pixels[i] = 103 + int(pixels[i] * .42)
+		img.set_data(256,256,false,Image.FORMAT_L8,pixels)
 		img.generate_mipmaps()
 		grain = ImageTexture.create_from_image(img)
 	m.albedo_texture = grain
@@ -114,3 +118,41 @@ static func weather(m: StandardMaterial3D):
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE*.18
 	m.albedo_color = m.albedo_color.lightened(.18)
+
+func regional(id: int, road: bool):
+	# Elevated and lateral accents only. The center strip stays open.
+	var z = -22 if road else -31
+	var x = 12 if road else 19
+	match id:
+		1:
+			put("Bell",Vector3(0,2.48,z))
+			if road:
+				put("Roof",Vector3(0,2.4,z),Vector3(1.5,1,1.2))
+		2:
+			for side in [-1,1]:
+				for j in 9:
+					put("Bamboo",Vector3(side*(7+sin(j)),0,z+j*2.6),Vector3(1,.67+.18*sin(j),1),j)
+		3:
+			for side in [-1,1]:
+				put("Ice",Vector3(side*x,0,z),Vector3(2,1.8,2))
+		4:
+			for j in 3:
+				put("String",Vector3(0,0,7-j*9))
+		5:
+			for side in [-1,1]:
+				for j in 4:
+					put("Wisteria",Vector3(side*5,0,z+j*5),Vector3.ONE,j)
+		6:
+			for j in 7:
+				put("Isle",Vector3(-18+j*6,12+sin(j)*4,z if road else 15),Vector3.ONE,j)
+		7:
+			put("Halo",Vector3(0,17,z+.35),Vector3.ONE*7)
+	for side in [-1,1]:
+		for i in 7:
+			var p = Vector3(side*(x+4+sin(i*3)*2),0,z+4*i)
+			var size = Vector3.ONE*(.85+.44*abs(sin(i+id)))
+			if id in [0,1,4,6,7,8]:
+				put("Fir",p,size,i,hue.lightened(.5))
+			if id in [0,1,2,4,5,7,8]:
+				put("Crag",p,size,i)
+			put("Sedge",Vector3(side*4.8,0,z+i*4),size,i,hue)
