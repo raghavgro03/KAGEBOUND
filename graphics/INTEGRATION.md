@@ -1,8 +1,9 @@
 # KAGEBOUND graphics for Godot 4.8
 
+
 ## Active lighting adapter
 
-Current reference is dev/testing at f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6. See [timings and captures](../tests/graphics/REVIEW.md). Use metres, Y up, −Z forward.
+Current reference is dev/testing at f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6. See [shadow and Low results](../tests/graphics/SHADOWS.md) and the [earlier lighting study](../tests/graphics/REVIEW.md). Use metres, Y up, −Z forward.
 
 **Keep the integration callback.** The original testing adapter and this branch's manager both declare cinematic and wind state. Overlaying the entire graphics directory onto the old adapter gives duplicate-member parse errors. Use these steps for a selective handoff.
 
@@ -30,11 +31,20 @@ Each override defaults to −1 and persists through F2. Values 0–3 select a ti
 | Grass visible fraction | .18 | .42 | .72 | 1 |
 | Rain / leaves | 96 / 12 | 240 / 28 | 480 / 48 | 920 / 80 |
 | Burst / sparks at intensity 1 | 12 / 8 | 26 / 16 | 46 / 26 | 72 / 40 |
-| Directional shadow range, m | off | 20 | 34 | 60 |
+| Compatibility shadow range, m | off | 18 | 30 | 60 |
+| Forward+ shadow range, m | off | 20 | 34 | 60 |
 | Sky radiance face size | 128 | 128 | 128 | 128 |
 | Bloom / Forward+ SSAO | off | off | on | on |
 
 The existing road quality function sets its own 72% Low resolution and shadow flag immediately after set_quality. Reapply gfx.apply_budgets() after those host writes if overriding shadows on that route. The integration owner may instead remove its redundant shadow assignment. Host F2 is otherwise unchanged.
+
+### Compatibility shadows and Intel Low
+
+Keep one active testing profile for the game and release it with its scene. The adapter requests a 2048² 16-bit directional atlas when the project default exceeds 2048. This RenderingServer setting is global. The profile restores the configured project size and depth on exit. Avoid another runtime atlas override. F2 keeps the allocation stable. Medium and High use one orthogonal shadow map. Ultra retains four splits.
+
+The combined adapter listens for streamed cedar_quality kits. Adjacent Roof and Cedar near/far batches with matching instance counts share the far MultiMesh with one shadow-only node per pair. The host controls visible LOD ranges as before. Keep the pair order and identical transform lists in World. Surface overrides are scoped to the current scene. No new scenery assets are required.
+
+Low preserves actor lighting, ground contact, HDR sky, fog, wind and the host's internal scale. Matte untextured kit surfaces use shared vertex-lit material copies. The CampaignArt adapter identifies the host's pink ground scatter by SphereMesh and ffb0ba, preserves instance transforms and uses eight triangles per petal on Low. Tiny ground petals no longer cast sun shadows. Low uses shaders/low_paving.gdshader on weathered world-triplanar road boxes. Its grain and tint come from the original material, with repeats_per_meter defaulting to 0.18. Switching away restores the original mesh and material. Keep the existing road F2 logic and the cedar callback. Changes apply through the testing bridge without touching gameplay files.
 
 ### Shader defaults
 
@@ -125,11 +135,11 @@ func install_graphics():
 
 Binding replaces the camera environment and controls the existing light, viewport scaling and mesh LOD threshold. It leaves project settings untouched. Keep the manager alive with the camera. Save prior settings before binding if switching back. The manager writes fog color each frame, so the existing enter_region fog assignment will be overwritten. Route regional weather through set_weather or add a region tint input before enabling both systems. Set day_seconds to zero for a fixed hour. Weather interpolates from clear (0) to rain (1) over five seconds at full range. The host chooses when to change it.
 
-| Tier | 3D scale | Sun shadow range | Grass density / cutoff | Cloud octaves |
+| Tier | 3D scale | Compatibility shadow range | Grass density / cutoff | Cloud octaves |
 |---|---:|---:|---:|---:|
 | Low | 70% | off | 18% / 16 m | 2 |
-| Medium | 85% | 20 m | 42% / 26 m | 3 |
-| High | 100% | 34 m | 72% / 42 m | 4 |
+| Medium | 85% | 18 m | 42% / 26 m | 3 |
+| High | 100% | 30 m | 72% / 42 m | 4 |
 | Ultra | 100% | 60 m | 100% / 65 m | 5 |
 
 Start Intel HD 5500 with Compatibility and Low. Profile on hardware before choosing a resolution. High and Ultra enable glow. Mesh LOD requires meshes with generated LODs. Group grass into small spatial patches so the renderer can cull each batch independently.

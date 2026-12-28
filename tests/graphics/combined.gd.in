@@ -18,6 +18,8 @@ func run():
 	if not "cycle" in OS.get_cmdline_user_args():
 		await super()
 		return
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		await check_road_switch()
 	for visit in 2:
 		var game = load("res://journey.tscn").instantiate()
 		root.add_child(game)
@@ -64,3 +66,39 @@ func run():
 		assert(water_ref.get_ref() == null and crown_ref.get_ref() == null)
 		print("PASS rainy duel and release ",visit)
 	quit()
+
+func check_road_switch():
+	var game = load("res://world.tscn").instantiate()
+	root.add_child(game)
+	current_scene = game
+	game.auto_run = true
+	game.key(KEY_ENTER)
+	game.set_physics_process(false)
+	game.quality(false)
+	var counts := []
+	for low in [true,false,true,false]:
+		game.key(KEY_F2)
+		game.key(KEY_F2,false)
+		await RenderingServer.frame_post_draw
+		var gfx = game.visuals.gfx
+		assert(game.lightweight == low and game.sun.shadow_enabled != low)
+		assert(game.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL)
+		var casters := 0
+		var petals := 0
+		var tiles := 0
+		for kit in get_nodes_in_group("cedar_quality"):
+			for batch in kit.get_children():
+				if batch is MultiMeshInstance3D and batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+					casters += 1
+			for item in kit.get_parent().get_children():
+				if item.has_meta("kage_scatter"):
+					petals += 1
+					assert(item.multimesh.mesh == (gfx.petal_lod if low else item.get_meta("kage_scatter")))
+				if item.has_meta("kage_paving"):
+					tiles += 1
+		assert(petals == 8 and casters > 0 and (tiles > 0) == low)
+		counts.append(casters)
+	assert(counts.min() == counts.max())
+	print("PASS road F2, material restoration and stable shadow batches ",counts)
+	game.free()
+	await process_frame

@@ -74,8 +74,10 @@ func apply_budgets() -> void:
 	if petals.amount != leaves:
 		petals.amount = leaves
 	sun.shadow_enabled = shadow_level > 0
-	sun.directional_shadow_max_distance = [0,20,34,60][shadow_level]
-	sun.directional_shadow_mode = [0,0,1,2][shadow_level]
+	# Avoid drawing overlapping cascades on the Compatibility road.
+	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	sun.directional_shadow_max_distance = ([0,18,30,60] if compat else [0,20,34,60])[shadow_level]
+	sun.directional_shadow_mode = ([0,0,0,2] if compat else [0,0,1,2])[shadow_level]
 	clouds.set_shader_parameter("layers", screen_level + 2)
 	env.glow_enabled = screen_level >= 2
 	env.glow_intensity = 0.55

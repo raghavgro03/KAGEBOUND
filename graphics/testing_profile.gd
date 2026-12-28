@@ -10,6 +10,8 @@ func set_quality(level: int) -> void:
 	if is_inside_tree():
 		get_tree().set_meta("cedar_detail",quality)
 		get_tree().call_group("cedar_quality","apply_detail",quality)
+		for kit in get_tree().get_nodes_in_group("cedar_quality"):
+			_prepare_kit(weakref(kit))
 
 func focus(distance_m: float, enabled: bool) -> void:
 	# Journey owns fight. The legacy road is continuously combat-capable.
@@ -25,3 +27,138 @@ func bind(camera: Camera3D, key: DirectionalLight3D) -> void:
 	elif camera.environment and not cinematic:
 		env = camera.environment
 	super(camera,key)
+
+# One active manager per viewport. Keep this allocation fixed through F2 changes.
+const SHADOW_SETTINGS := "rendering/lights_and_shadows/directional_shadow/"
+var saved_atlas := 0
+var compatibility := false
+var matte_variants := {}
+
+func _enter_tree() -> void:
+	compatibility = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if compatibility:
+		saved_atlas = ProjectSettings.get_setting(SHADOW_SETTINGS + "size")
+		if saved_atlas > 2048:
+			RenderingServer.directional_shadow_atlas_set_size(2048, true)
+	get_tree().node_added.connect(_watch_kit)
+
+func _exit_tree() -> void:
+	get_tree().node_added.disconnect(_watch_kit)
+	if saved_atlas > 2048:
+		RenderingServer.directional_shadow_atlas_set_size(saved_atlas, ProjectSettings.get_setting(SHADOW_SETTINGS + "16_bits"))
+
+func _watch_kit(node: Node) -> void:
+	if node.is_in_group("cedar_quality"):
+		_prepare_kit.call_deferred(weakref(node))
+
+func _prepare_kit(reference: WeakRef) -> void:
+	var kit = reference.get_ref()
+	if not compatibility or not is_instance_valid(kit) or not kit.is_inside_tree():
+		return
+	var low := quality == Quality.LOW
+	_road_lod(kit,low)
+	for batch in kit.get_children():
+		if not batch is MultiMeshInstance3D or not batch.has_meta("piece"):
+			continue
+		if batch.has_meta("kage_original"):
+			if not low:
+				batch.material_override = batch.get_meta("kage_original")
+				batch.remove_meta("kage_original")
+			continue
+		var mat := batch.material_override as StandardMaterial3D
+		if not low or not mat or mat.roughness < .8 or mat.albedo_texture:
+			continue
+		if not matte_variants.has(mat):
+			var simple: StandardMaterial3D = mat.duplicate()
+			simple.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+			simple.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			matte_variants[mat] = simple
+		batch.set_meta("kage_original",mat)
+		batch.material_override = matte_variants[mat]
+	_prepare_shadows(kit)
+
+# The host emits the near and far MultiMeshes consecutively from the same
+# transform list. Keep their independent visible LODs and cast only once.
+func _prepare_shadows(kit: Node) -> void:
+	if kit.has_meta("kage_shadow_ready"):
+		return
+	var batches := kit.get_children()
+	for i in range(1,batches.size()):
+		var near = batches[i-1]
+		var far_batch = batches[i]
+		if not near is MultiMeshInstance3D or not far_batch is MultiMeshInstance3D:
+			continue
+		var piece = near.get_meta("piece","")
+		if piece not in ["Roof","Cedar"] or piece != far_batch.get_meta("piece",""):
+			continue
+		if near.get_meta("lod",-1) != 0 or far_batch.get_meta("lod",-1) != 1:
+			continue
+		if near.multimesh.instance_count != far_batch.multimesh.instance_count:
+			continue
+		var caster := MultiMeshInstance3D.new()
+		caster.multimesh = far_batch.multimesh
+		caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		caster.visibility_range_end = 60
+		caster.transform = far_batch.transform
+		kit.add_child(caster)
+		near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	kit.set_meta("kage_shadow_ready",true)
+
+# The campaign packs its ground scatter separately from the character meshes.
+# Preserve every instance transform and the host's original material.
+var petal_lod: ArrayMesh
+
+func _petal_mesh() -> ArrayMesh:
+	if petal_lod:
+		return petal_lod
+	var fan := SurfaceTool.new()
+	fan.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 8:
+		fan.set_normal(Vector3.UP)
+		fan.add_vertex(Vector3.UP * .45)
+		for edge in [i,i+1]:
+			var rim := Vector3.RIGHT.rotated(Vector3.UP,-TAU*edge/8.0)
+			fan.set_normal((Vector3.UP+rim*.35).normalized())
+			fan.add_vertex(rim*.5)
+	petal_lod = fan.commit()
+	return petal_lod
+
+func _road_lod(kit: Node, low: bool) -> void:
+	if kit.name != &"CampaignArt":
+		return
+	for item in kit.get_parent().get_children():
+		if not item is MultiMeshInstance3D or not item.visible:
+			continue
+		if item.has_meta("kage_paving"):
+			if not low:
+				item.material_override = item.get_meta("kage_paving")
+				item.remove_meta("kage_paving")
+			continue
+		var mat := item.material_override as StandardMaterial3D
+		if not mat or not item.multimesh:
+			continue
+		if low and item.multimesh.mesh is BoxMesh and mat.uv1_world_triplanar and mat.albedo_texture:
+			item.set_meta("kage_paving",mat)
+			item.material_override = _paving(mat)
+			continue
+		if item.has_meta("kage_scatter"):
+			item.multimesh.mesh = _petal_mesh() if low else item.get_meta("kage_scatter")
+		elif item.multimesh.mesh is SphereMesh and mat.albedo_color.to_html(false) == "ffb0ba":
+			item.set_meta("kage_scatter",item.multimesh.mesh)
+			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if low:
+				item.multimesh.mesh = _petal_mesh()
+
+# The road's tiled BoxMeshes have planar tops. Reuse the host grain and colors.
+var paving_variants := {}
+
+func _paving(mat: StandardMaterial3D) -> ShaderMaterial:
+	if not paving_variants.has(mat):
+		var tile := ShaderMaterial.new()
+		tile.shader = preload("res://shaders/low_paving.gdshader")
+		tile.set_shader_parameter("grain",mat.albedo_texture)
+		tile.set_shader_parameter("tint",mat.albedo_color)
+		tile.set_shader_parameter("repeats_per_meter",mat.uv1_scale.x)
+		paving_variants[mat] = tile
+	return paving_variants[mat]
