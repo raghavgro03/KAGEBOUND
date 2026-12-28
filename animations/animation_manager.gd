@@ -18,18 +18,24 @@ func equip(character: String, low := false) -> bool:
 	if character not in ROSTER:
 		return false
 	var scene := load("res://assets/characters/%s%s.glb" % [character, "_low" if low else ""]) as PackedScene
+	return _mount(scene, false)
+
+func _mount(scene: PackedScene, detailed: bool) -> bool:
 	if not scene:
 		return false
 	if model:
 		player.animation_finished.disconnect(_finished)
 		remove_child(model)
 		model.queue_free()
+	forest = detailed
 	model = scene.instantiate()
 	add_child(model)
 	player = model.find_children("*", "AnimationPlayer", true, false)[0]
 	rig = model.find_children("*", "Skeleton3D", true, false)[0]
 	player.animation_finished.connect(_finished)
 	for clip in LOOPS:
+		if not player.has_animation(clip):
+			continue
 		player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	return play("Idle")
 
@@ -51,7 +57,50 @@ func _finished(clip: StringName):
 	_emit_until(clip, 1.0)
 
 func _emit_until(clip: StringName, phase: float):
-	for time in EVENTS.get(clip, {}):
+	var events: Dictionary = FOREST_EVENTS if forest else EVENTS
+	for time in events.get(clip, {}):
 		if previous < time and time <= phase:
-			cue.emit(clip, EVENTS[clip][time])
+			cue.emit(clip, events[clip][time])
 	previous = phase
+
+# Optional high-detail pipeline. Keep equip() and the legacy +Z convention intact.
+const FOREST_CLIPS = {
+	"Light":"Cut1", "Heavy":"Cut3", "PerfectParry":"Parry",
+	"RollForward":"Dodge", "Stagger":"Hit", "Jog":"Walk", "Sprint":"Walk"
+}
+const FOREST_EVENTS = {
+	"Cut1":{0.25:"trail_open",0.73:"trail_close"},
+	"Cut2":{0.20:"trail_open",0.75:"trail_close"},
+	"Cut3":{0.31:"trail_open",0.79:"trail_close"},
+	"Parry":{0.21:"guard_raise"}, "Recovery":{0.88:"settle"}
+}
+var forest := false
+
+func equip_forest(character: String, low := false) -> bool:
+	if character not in ROSTER and character != "Sentry":
+		return false
+	var path := "res://assets/characters/forest/%s%s.glb" % [character, "_low" if low else ""]
+	if not ResourceLoader.exists(path):
+		return false
+	return _mount(load(path) as PackedScene, true)
+
+func perform(clip: StringName, seconds := 0.0, blend := 0.30) -> bool:
+	if not forest or not player or seconds < 0 or blend < 0:
+		return false
+	var key: StringName = FOREST_CLIPS.get(clip,clip)
+	if not player.has_animation(key):
+		return false
+	var speed: float = player.get_animation(key).length / seconds if seconds > 0 else 1.0
+	previous = -1.0
+	if player.current_animation == key:
+		player.stop(true)
+	player.play(key,blend,speed)
+	return true
+
+func socket_world(socket: StringName) -> Transform3D:
+	if rig:
+		var index := rig.find_bone(socket)
+		if index >= 0:
+			return rig.global_transform * rig.get_bone_global_pose(index)
+	push_error("Missing socket %s" % socket)
+	return Transform3D.IDENTITY
