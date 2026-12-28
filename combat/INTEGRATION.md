@@ -10,7 +10,7 @@ godot --headless --path . -s tests/combat/run.gd
 ./check-game.sh
 ```
 
-The arena starts at Shion. B cycles through two scouts and the eight bosses.
+The arena opens against Kuroha in Forest of Lost Souls. B cycles through the bosses and scouts.
 1–8 selects a hero in campaign order and restarts. Enter retries. Escape exits.
 Move with WASD. L toggles lock, Tab cycles by distance, mouse rotates the free
 camera and adjusts pitch. Left/right click attacks light/heavy. Hold F to
@@ -140,3 +140,107 @@ Visual changes belong to the animation and graphics consumers.
 | Sakuya | Bloom | Moon Moth spreads eye spots across the escape path |
 | Rengan | Tide | Gravity Well pulls toward a collapsing impact |
 | Shion | Light | Eclipse Lord casts orbs and crescents, Nightfall adds moons and orbit, Totality opens with a pulling singularity and adds corona |
+
+## Optional impact presentation
+
+The integration reference is dev/testing at fc60af2b77ed55a1fc926e874bc877778504a4d6.
+The combat branch does not install anything into the campaign. Use one pausable
+feedback node per manager. Register after equip, before accepting inputs. Supply
+a dedicated identity Node3D pivot under each gameplay body. Only visual nodes
+belong under this pivot. Keep the +Z-facing animation manager rotated by PI
+under it. No collision shapes, camera, movement or gameplay scripts belong
+there. Re-register after replacing a model.
+
+```gdscript
+var fx = preload("res://combat/feedback.gd").new()
+fight.add_child(fx)
+fx.bind(fight, gfx) # omit gfx for local effects
+fx.register(hero, hero_visual_pivot, champion)
+fx.register(enemy, enemy_visual_pivot, guardian)
+fx.camera_impact.connect(func(strength, _event):
+    if strength > 0: shoulder.impact(strength))
+```
+
+- Replace journey.gd's damage shake and parry shake with the one connection
+  above. Keep HUD and audio listeners. Remove the duplicate PerfectParry call.
+  If supplying gfx, remove the cast burst if only contact bursts are wanted.
+  Its optional burst(world_position, element_index) receives roster order
+  0–7 once per elemental target. Local tinted motes work without graphics.
+- Replace the timed attack cases in animate with this adapter. Leave dodge,
+  block, stagger, transform, death, locomotion and victory to the host. Do
+  not play a loop over a timed clip. The adapter owns local player.speed_scale
+  while sampling attacks and holds. Call fx.unregister(actor) before equip,
+  detach or moving visuals to another scene. Freeing fx restores its pivots
+  and player speeds. Bind only once. The fourth register argument is an
+  optional local +Y test sword pivot for models without a Weapon bone.
+- Manager contact_confirmed(event) fires synchronously in resolve after a
+  confirmed result, before damage or the parry/block effect. Treat event as
+  read-only. attacker and target are Fighter handles. action, age, startup
+  and duration snapshot the original attack in seconds. position is an
+  estimated world contact on the hurt cylinder or guard, in metres.
+  blade_direction is the normalized gameplay -Z attack axis, not a triangle
+  intersection. direction is attacker-to-target. intensity is normalized.
+  outcome is hit, guard_break, block or parry. amount is applied HP loss,
+  zero for a successful defense. A guard break emits once. No contact for
+  misses, invulnerability or repeated overlap in the same swing. Multi-target
+  attacks emit once per confirmed victim. Never call resolve from a callback.
+- Feedback camera_impact(strength, event) forwards each confirmation once.
+  Set reduced_motion to true for zero strength and no recoil, hit-stop,
+  particles or trails. Camera ownership remains with integration.
+- Feedback clip_phase(actor, action, phase, progress) marks windup, contact
+  and recovery when sampled. Light and Heavy use individual clips per link,
+  counter uses Light to avoid Combo's three markers, skill uses Cast,
+  ultimate uses the named Ultimate, enemy attacks use Heavy as a proxy.
+  The first half ends at startup, the second spans the active 100 ms and
+  recovery. The 50% marker for ultimates is an assumption. PerfectParry
+  starts at the flash marker. Stagger or cancellation can truncate phases.
+  Use contacts as the sole authority. Animation cues have no gameplay role.
+- stop_min and stop_max default to 35 and 65 ms. Holds overlap by maximum,
+  never stack. Visual sampling catches up to attack age after a hold.
+  Display frames quantize the envelope. A slow render can skip intermediate
+  poses. Input, AI, cooldowns, saves, UI, physics and global time stay live.
+  Trails follow the Weapon bone's local +Y estimate or a fallback arc.
+  The adapter uses no global random numbers.
+
+### Reproduction and assets
+
+Use isolated user data in a shell at the project root.
+
+```sh
+export XDG_DATA_HOME="$(mktemp -d)"
+godot --headless -s tests/combat/run.gd
+godot --headless -s tests/combat/replay.gd
+godot --headless --fixed-fps 60 -s tests/combat/forest.gd
+./check-game.sh
+```
+
+The 17 traces store hashes of serialized 60 Hz state and original events
+from 113bbf7, plus confirmation counts inferred from damage, block and parry.
+Binary hashes are checked on Godot 4.7.2. Other versions compare off, on and
+reduced modes in the same process. Forest repeats the approach, parry,
+pause, return cut and teardown with fresh scene instances. Run without
+--headless on a graphical display to save deflect.png and return-cut.png
+in isolated user data. The interactive arena uses M for reduced motion,
+H for sword geometry and B to rotate encounters on the same stage.
+
+For the exact optional two-rig fixture, use the isolated directory above
+and the already fetched reference commit. No integration assets are tracked
+here. The fixture uses the pinned manager's play API and raw GLB loader,
+bypassing its imported-scene equip path.
+
+```sh
+ref="$XDG_DATA_HOME/godot/app_userdata/Kagebound/ref"
+mkdir -p "$ref"
+for file in animations/animation_manager.gd assets/characters/Ren_low.glb assets/characters/Kuroha_low.glb; do
+  git show "fc60af2b77ed55a1fc926e874bc877778504a4d6:$file" > "$ref/${file##*/}"
+done
+godot --headless --fixed-fps 60 -s tests/combat/forest.gd -- --reference
+godot tests/combat/arena.tscn -- --reference
+```
+
+Ribbons, recoil and particles are original procedural KAGEBOUND code,
+with no external asset dependencies or new third-party redistribution
+conditions. The arena reuses existing project wanderer.glb, blade.glb
+and stage-zero landscape. Optional models and clips remain with the
+animation team. No external redistribution license is granted or assumed
+for these private repository assets. No reference game content is included.

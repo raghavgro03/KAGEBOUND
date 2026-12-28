@@ -7,6 +7,8 @@ var boss
 var encounter := 0
 var feedback
 var quiet := false
+var debug_shapes := false
+var tips := Label.new()
 var selected := 0
 var yaw := 0.0
 var pitch := 0.29
@@ -25,12 +27,27 @@ func asset(path):
 	assert(status == OK)
 	return doc.generate_scene(data)
 
-func model(pos,color):
+func model(pos,color,id):
 	var body = Node3D.new()
 	manager.add_child(body)
 	body.position = pos
 	var pivot = Node3D.new()
 	body.add_child(pivot)
+	var path = "user://ref/"+id+"_low.glb"
+	if "--reference" in OS.get_cmdline_user_args() and FileAccess.file_exists(path):
+		var script_path = "user://ref/animation_manager.gd"
+		if FileAccess.get_sha256(script_path) != "aed85ef255c2b9d7f115207e7f6494c9ea36050b776264b66e11308d68b1c822":
+			push_error("Expected animation adapter from fc60af2")
+			return body
+		var animator = load(script_path).new()
+		pivot.add_child(animator)
+		animator.rotation.y = PI
+		animator.model = asset(path)
+		animator.add_child(animator.model)
+		animator.player = animator.model.find_children("*","AnimationPlayer",true,false)[0]
+		animator.rig = animator.model.find_children("*","Skeleton3D",true,false)[0]
+		animator.play("Idle")
+		return body
 	var actor = asset("res://wanderer.glb")
 	pivot.add_child(actor)
 	for piece in actor.find_children("*","MeshInstance3D",true,false):
@@ -83,6 +100,10 @@ func _ready():
 	ink.vertex_color_use_as_albedo = true
 	add_child(overlay)
 	add_child(hud)
+	add_child(tips)
+	tips.position = Vector2(24,645)
+	tips.add_theme_constant_override("outline_size",4)
+	tips.text = "WASD move    Mouse L/R attack    F guard    C counter    Space dodge    Q skill    R ultimate\nL lock    Tab cycle    1–8 hero    B next encounter    Enter retry    M motion    H hitboxes    Esc exit"
 	hud.position = Vector2(24,18)
 	hud.add_theme_font_size_override("font_size",19)
 	hud.add_theme_constant_override("outline_size",5)
@@ -101,21 +122,32 @@ func reset():
 		a.body.hide()
 		if a == hero: result = "DEFEAT")
 	manager.victory.connect(func(_a): result = "VICTORY")
-	hero = manager.attach(model(Vector3.BACK*4,"36d3df"),Manager.Elements.NAMES.keys()[selected])
+	var chosen = Manager.Elements.NAMES.keys()[selected]
+	hero = manager.attach(model(Vector3.BACK*4,"36d3df",chosen),chosen)
 	if encounter == 8:
 		for x in [-2,2]:
-			boss = manager.enemy(model(Vector3(x,0,-2),"e07b48"),"Scout",[Vector3(x,0,1),Vector3(x,0,-4)])
+			boss = manager.enemy(model(Vector3(x,0,-2),"e07b48","Scout"),"Scout",[Vector3(x,0,1),Vector3(x,0,-4)])
 	else:
 		var id = Manager.Tactics.BOOK.keys()[encounter]
-		boss = manager.enemy(model(Vector3.FORWARD*2,"df4968"),id,[],1.0,240 + 20*encounter)
+		boss = manager.enemy(model(Vector3.FORWARD*2,"df4968",id),id,[],1.0,240 + 20*encounter)
 	feedback = preload("res://combat/feedback.gd").new()
 	manager.add_child(feedback)
 	feedback.bind(manager)
 	feedback.reduced_motion = quiet
 	for a in manager.fighters:
 		var pivot = a.body.get_child(0)
-		feedback.register(a,pivot,null,pivot.get_child(1))
+		if pivot.get_child_count() == 1:
+			feedback.register(a,pivot,pivot.get_child(0))
+		else:
+			feedback.register(a,pivot,null,pivot.get_child(1))
+	manager.animation_requested.connect(_untimed)
 	manager.switch_target(hero)
+
+func _untimed(a,action):
+	var animator = feedback.views[a].anim
+	if animator and a.move == "":
+		var clips = {"block":"Block","dodge":"RollForward","death":"Death","stagger":"Stagger","transform":"Transform"}
+		if clips.has(action): animator.play(clips[action])
 
 func movement():
 	return Vector3(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),0,
@@ -139,6 +171,7 @@ func _input(event):
 		KEY_R: manager.act(hero,"ultimate")
 		KEY_TAB: manager.switch_target(hero)
 		KEY_L: manager.switch_target(hero,0 if hero.target != null else 1)
+		KEY_H: debug_shapes = not debug_shapes
 		KEY_M:
 			quiet = not quiet
 			feedback.reduced_motion = quiet
@@ -169,13 +202,17 @@ func _physics_process(dt):
 		hero.translate_by(dir * dt * (2 if hero.guard or hero.move != "" else 5))
 
 func _process(_dt):
+	for a in feedback.views:
+		var animator = feedback.views[a].anim
+		if animator and a.hp > 0 and a.move == "" and not animator.player.is_playing():
+			animator.play("Idle")
 	var focus = hero.body.position + Vector3.UP
 	camera.position = focus + Vector3.RIGHT.rotated(Vector3.UP,yaw)*2.25 + Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*3.25
 	camera.look_at(focus + Vector3.FORWARD.rotated(Vector3.UP,yaw)*0.85)
 	lines.clear_surfaces()
 	lines.surface_begin(Mesh.PRIMITIVE_LINES,ink)
 	ring(hero.body.position,0.49,Color.CYAN)
-	if hero.move in ["light","heavy","counter"]:
+	if debug_shapes and hero.move in ["light","heavy","counter"]:
 		var reach = 2.6 if hero.move == "heavy" else 2.1
 		var tint = Color.GOLD if hero.age < hero.startup else Color.CYAN
 		if hero.age < hero.startup + 0.1:
@@ -198,5 +235,4 @@ func _process(_dt):
 	var status = "Parry! C to counter" if hero.counter > 0 else ("Guard" if hero.guard else hero.move)
 	hud.text = "FOREST OF LOST SOULS   /   %s   HP %d   Stamina %d   Posture %d   Ultimate %d   %s\n" % [hero.id,hero.hp,hero.stamina,hero.posture,hero.charge,status]
 	hud.text += "%s   %s   HP %d   %s\n" % [enemy.id,form,enemy.hp,warnings]
-	hud.text += "WASD move    Mouse L/R attack    F guard    C counter    Space dodge    Q skill    R ultimate\n"
-	hud.text += "L lock    Tab cycle    1–8 hero    B next encounter    Enter retry    M motion    Esc exit\n" + result
+	hud.text += result
