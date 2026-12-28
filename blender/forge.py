@@ -83,20 +83,21 @@ def build(name, low=False):
             z=.52+.07*i+(.06 if s==1 else 0)-.45*L
             tube('Hips',coat if i!=1 else lining,[(x*1.56,-.21,z,.048,.012),(x*1.25,-.205,.72,.055,.026),(x,-.116,.96,.041,.022)],8)
             cord('Hips',gold,(x*1.56,-.222,z+.01),(x,-.148,.94),.004)
+    jaw = .087 * W**.65
     # Tapered jaw and swept fringe
-    tube('Head',skin,[(0,y,z,w,d) for z,y,w,d in [(1.5,-.064,.034,.041),(1.545,-.03,.087,.093),(1.61,0,.116,.129),(1.7,.004,.122,.124),(1.78,0,.08,.08)]],24)
+    tube('Head',skin,[(0,y,z,w,d) for z,y,w,d in [(1.5,-.064,.034,.041),(1.545,-.03,jaw,.093),(1.61,0,.116,.129),(1.7,.004,.122,.124),(1.78,0,.08,.08)]],24)
     cord('Head',skin,(0,-.126,1.64),(0,-.147,1.594),.007,.014)
     oval('Head','8d4044',0,-.124,1.564,.026,.004,.003)
     oval('Head',hair,0,.023,1.708,.144,.144,.132)
     for s in [-1,1]:
         oval('Head',skin,s*.115,0,1.61,.022,.022,.038)
         oval('Head',gold,s*.126,-.012,1.574,.009,.01,.017)
-        x=s*.049
+        x=s*(.049+.012*(1-W))
         oval('Eyes',ink,x,-.119,1.637,.037,.011,.014)
         oval('Eyes',ivory,x,-.122,1.634,.032,.011,.01)
         oval('Eyes',gem,x,-.132,1.636,.011,.005,.011)
         oval('Eyes',ink,x,-.136,1.637,.005,.003,.008)
-        cord('Brow',hair,(s*.019,-.126,1.655),(s*.084,-.104,1.674),.007,.004)
+        cord('Brow',hair,(s*.019,-.126,1.655),(s*.084,-.104,1.674+.018*(W-1)),.007,.004)
         for i in range(10):
             a=i*.31
             x=s*.135*cos(a);y=.016+.135*sin(a)
@@ -142,6 +143,46 @@ def build(name, low=False):
         for i in range(4):
             oval(hand,skin,B.x-s*.02,-.195,.834+.022*i,.036,.023,.012)
         oval(hand,skin,B.x-s*.04,-.162,.895,.023,.037,.02)
+    # Silhouette and ornaments
+    if name in ('Goro','Daichi'):
+        for i in range(-6,7):
+            x=i*.013
+            cord('Head',hair,(x,-.102,1.55),(x*.76,-.085,1.45+.011*abs(i)),.023,.002)
+        if name=='Daichi':
+            for j in range(23):
+                a=j*pi/11.5
+                oval('Chest','502b20',.215*sin(a),-.195*cos(a),1.4-.126*cos(a),.031,.031,.032)
+        else:
+            for j in range(10):
+                cord('Head','bf4627',(0,.012*j,1.78),(.05*sin(j),.09+.02*j,1.98-.009*j),.052,.002)
+    if name in ('Hana','Suzu','Aya'):
+        for s in [-1,1]:
+            x=s*.14
+            if name!='Aya':oval('Head',hair,x,.04,1.784,.082,.084,.086)
+            for j in range(6):
+                a=j*pi/3
+                oval('Head',silk,x+.036*sin(a),-.061,1.75+.036*cos(a),.025,.022,.025)
+            oval('Head',gold,x,-.085,1.75,.018,.018,.019)
+            for j in range(7):
+                oval('Head',gold,x,-.054,1.715-j*.025,.009,.009,.013)
+            if name=='Aya':
+                for j in range(5):
+                    tube('Hair',hair,[(s*(.16+.024*j+.066*sin(t*7)),.13+t*.21,1.72-t*(1-.06*j),.033*(1-t),.029*(1-t)) for t in [i/13 for i in range(12,-1,-1)]])
+    if name in ('Yuki','Akio'):
+        for s in [-1,1]:
+            for i in range(5):
+                cord('Head',gold if name=='Akio' else gem,(s*.108,0,1.7),(s*(.15+i*.018),.07,1.97-.056*i),.023,.001)
+            tube('Silk',coat,[(s*.235,.26,.17,.21,.022),(s*.175,.2,1,.172,.04),(s*.124,.07,1.44,.132,.065)])
+    if name=='Sora':
+        for j in range(7):
+            cord('Head',hair,(-.06,0,1.76),(.29,.09+j*.023,1.94-j*.036),.064,.001)
+        for j in range(3):
+            cord('Chest',lining,(-.26,.14,1.17),(.36,.15,1.58+j*.04),.027)
+    if name=='Hana':
+        for j in range(13):
+            a=j*pi/6.5
+            x=.248*sin(a);y=.2*cos(a)
+            tube('Hips',silk,[(x*1.46,y*1.46,.48+.1*cos(5*a),.005,.005),(x*1.3,y*1.3,.65,.079,.056),(x*.66,y*.66,.99,.04,.03)])
     weapon(name,cord,tube,oval,gold,ink,gem)
     if boss: transform(name,joint,cord,tube,oval,gold,coat,silk,gem)
     mesh=bpy.data.meshes.new(name)
@@ -297,6 +338,24 @@ def render(scene,name):
     scene.render.filepath=os.path.abspath('characters/previews/'+name+'.png')
     bpy.ops.render.render(write_still=True)
 
-profiles={'Ren':('334570','443844','ed9e23','181b32','64dcff',1,1,0)}
+profiles = {
+    'Ren': ('334570','443844','ed9e23','181b32','64dcff',1,1,0),
+    'Aya': ('207979','e3f7e9','4fdaca','f6eed6','50ffff',.95,.84,.57),
+    'Goro': ('9d3020','412524','ea5526','4b211e','ff7627',1.08,1.28,.1),
+    'Sora': ('397562','393632','b5dc97','243233','9cffae',.96,.85,.03),
+    'Yuki': ('c7def7','384376','aebdec','22203f','8beeff',.95,.83,.67),
+    'Daichi': ('744939','342a28','de912c','352324','ffb946',1.04,1.4,.2),
+    'Hana': ('c94458','69323e','ffbac0','482936','ff94b7',.91,.8,.48),
+    'Akio': ('fff0cc','304378','ddb454','eee2ba','fff993',1.06,.99,.56),
+    'Kuroha': ('252139','171526','63529a','191525','976fff',1.09,1.1,.5),
+    'Suzu': ('ac302d','442537','ffa894','392234','ff9282',.94,.86,.6),
+    'Ibara': ('415330','241d1b','79a356','323326','bbf279',1.14,1.23,.42),
+    'Kagami': ('dee0ee','55547a','b5caff','fafafa','c5ffff',1.06,.86,.62),
+    'Nuime': ('813031','281b27','d45644','181526','ff4633',1.08,.91,.71),
+    'Sakuya': ('643887','312543','d090f8','e6d0fa','ffaded',1.02,.89,.58),
+    'Rengan': ('413329','1c1925','c48a39','241b27','ffcb52',1.18,1.31,.46),
+    'Shion': ('493571','1b1325','af80de','e1ceff','e6baff',1.15,.99,.8),
+}
+
 for name in sys.argv[sys.argv.index('--')+1:] or profiles:
     for low in (False,True):build(name,low)

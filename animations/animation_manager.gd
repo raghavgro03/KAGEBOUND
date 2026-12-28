@@ -1,7 +1,7 @@
 extends Node3D
 
 signal cue(clip: StringName, event: StringName)
-const ROSTER = ["Ren"]
+const ROSTER = ["Ren", "Aya", "Goro", "Sora", "Yuki", "Daichi", "Hana", "Akio"]
 const LOOPS = ["Idle", "Walk", "Jog", "Sprint", "StrafeLeft", "StrafeRight", "Backstep"]
 const EVENTS = {
 	"Combo": {0.17:"swing", 0.5:"swing", 0.83:"swing"},
