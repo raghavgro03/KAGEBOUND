@@ -101,7 +101,13 @@ func _request(a, action):
 	var light = ["Light","Combo","Heavy"][v.cut-1] if forest else "Light"
 	var clip = {"light":light,"heavy":"Heavy","counter":"Combo" if forest else "Light","skill":"Cast",
 		"ultimate":a.id+"Ultimate"}.get(action,"Heavy")
-	if is_instance_valid(v.anim) and v.anim.play(clip):
+	# A blend cannot advance while the player clock is held for absolute seeks.
+	var started = false
+	if forest and v.anim.has_method("perform") and v.anim.player.has_animation("Cut1"):
+		started = v.anim.perform("Cut3" if action == "ultimate" else clip,0.0,0.0)
+	elif is_instance_valid(v.anim):
+		started = v.anim.play(clip)
+	if started:
 		v.clip = v.anim.player.assigned_animation
 		_freeze(v)
 		v.anim.player.seek(0,true)
@@ -136,7 +142,8 @@ func _impact(e):
 	if e.outcome == "parry":
 		if views.has(e.target) and is_instance_valid(views[e.target].anim):
 			var anim = views[e.target].anim
-			if anim.play("PerfectParry"):
+			var played = anim.perform("Parry",0.0,0.0) if anim.has_method("perform") and anim.player.has_animation("Parry") else anim.play("PerfectParry")
+			if played:
 				anim.player.seek(anim.player.get_animation(anim.player.assigned_animation).length*0.5,true)
 		_shower(e.position,-e.direction,19,Color(1,0.83,0.38))
 	elif e.outcome in ["block","guard_break"]:
@@ -185,6 +192,8 @@ func _sample(a,v):
 			if tip >= 0: end = (rig.global_transform * rig.get_bone_global_pose(tip)).origin
 	if not v.trail.is_empty() and v.trail.back().end.is_equal_approx(end): return
 	var sample = v.points.pop_back() if not v.points.is_empty() else v.trail.pop_front()
+	sample.age = a.age
+	sample.basis_at_sample = v.pivot.global_transform
 	sample.end = end
 	sample.grip = grip
 	sample.life = 0.085
@@ -225,6 +234,13 @@ func _process(dt):
 		v.pivot.position += impulse * 0.105
 		v.pivot.rotate_x(impulse.z*0.22)
 		v.pivot.rotate_z(-impulse.x*0.22)
+		# Recoil is visual. Move only the newest tip with this pose, leaving history in world space.
+		if not v.trail.is_empty() and v.trail.back().age == a.age:
+			var newest = v.trail.back()
+			var delta = v.pivot.global_transform * newest.basis_at_sample.affine_inverse()
+			newest.end = delta * newest.end
+			newest.grip = delta * newest.grip
+			newest.basis_at_sample = v.pivot.global_transform
 		if v.hold <= 0:
 			for point in v.trail: point.life -= dt
 		while not v.trail.is_empty() and v.trail[0].life <= 0: v.points.append(v.trail.pop_front())

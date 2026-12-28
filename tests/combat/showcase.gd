@@ -73,6 +73,10 @@ func step(frame):
 	for v in fx.views.values(): v.anim.player.advance(1.0/30)
 
 func run():
+	if "--rig-check" in args:
+		setup()
+		verify_rig()
+		return
 	if DisplayServer.get_name() == "headless":
 		quit(2)
 		return
@@ -98,3 +102,33 @@ func run():
 	print(outcomes)
 	arena.free()
 	quit(int(outcomes != ["hit","hit","hit","parry","hit","block"]))
+
+func verify_rig():
+	var errors := 0
+	var actor = fx.views[hero].anim
+	var enemy = fx.views[foe].anim
+	var travel := [0.0,0.0,0.0]
+	var last = actor.socket_world("Tip").origin
+	for i in 35:
+		step(i)
+		var tip = actor.socket_world("Tip").origin
+		var link = int(i/12)
+		var v = fx.views[hero]
+		if i%12 == 3 and v.clip != "Cut%d" % (link+1): errors += 1
+		if not v.trail.is_empty() and v.trail.back().age == hero.age:
+			travel[link] += tip.distance_to(last)
+			if v.trail.back().end.distance_to(tip) > 0.001: errors += 1
+		last = tip
+	print("Tip travel during trails ",travel)
+	for d in travel:
+		if d < 0.2: errors += 1
+	fx.unregister(hero)
+	if actor.player.speed_scale != 1: errors += 1
+	fx.register(hero,actor,actor)
+	hero.hp = 1
+	foe.power = 30
+	m.resolve(foe,hero)
+	if actor.player.speed_scale != 1 or enemy.player.speed_scale != 1: errors += 1
+	arena.free()
+	print("Rig failures ",errors)
+	quit(int(errors > 0))
