@@ -22,11 +22,14 @@ The original checkpoint file records the next region. Shion resets it.
 G opens the concept collection. M shows the illustrated map.
 Use arrows to browse and Esc to close. Art includes alternate designs.
 
-The road is linear with narrow boundaries. Environments and foes are
-stylized primitives. Heroes share a nine-bone model with procedural poses.
-Rebuild the supplied wanderer.glb from the project directory with
-blender -b --factory-startup --python champions.py
-Keep ren.py as the source for the torso. Original GLBs are retained.
+The road is linear with narrow boundaries. Samurai are skinned meshes built
+at run time by samurai.gd (16-bone rig, keyframed procedural animation).
+Sky, terrain, grass, trees and weather come from scenery.gd. Buildings are
+still simple shapes. wanderer.glb, champions.py and ren.py are no longer
+loaded by the game and are kept for reference.
+
+The project uses the Forward+ renderer. If it runs poorly, try F2, or start
+with ./Launch.sh --rendering-method gl_compatibility
 
 Automated checks (look for PASS in output)
 ./Launch.sh --headless --quit-after 90 -- --test

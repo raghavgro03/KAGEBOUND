@@ -1,11 +1,19 @@
 extends Node3D
+const Samurai=preload("res://samurai.gd")
+const Scenery=preload("res://scenery.gd")
 var cam=Camera3D.new()
 var ui=CanvasLayer.new()
 var hero
 var foes=[]
 var yaw=0.0
 var pitch=.21
-var distance=5.4
+var distance=3.9
+var shake=0.0
+var freeze_frame=0.0
+var hurt=0.0
+var anim_clock=0.0
+var weather
+var lens
 var capture_grace=0
 var pace=5.0
 var stride=0.0
@@ -65,16 +73,14 @@ var geometry={}
 func equip(i):
  chosen=i
  get_tree().set_meta("chosen",i)
- for k in body.mesh.get_surface_count():
-  var mat=body.mesh.surface_get_material(k)
-  var palette={"1a2542":SILK[i],"ef9b20":AURA[i],"121226":HAIR[i]}
-  if mat.resource_name in palette:
-   var color=mat.duplicate()
-   color.albedo_color=Color(palette[mat.resource_name])
-   body.set_surface_override_material(k,color)
- hero.scale=Vector3(1.22,1.07,1.14) if i in [2,5] else Vector3.ONE
- hero.get_node("mane").visible=i in [1,4,6,7]
- hero.get_node("crown").visible=i in [2,5,7]
+ var mats=hero.get_meta("rig").mats
+ mats.cloth.albedo_color=Color(SILK[i])
+ mats.armor.albedo_color=Color(SILK[i]).darkened(.35)
+ mats.trim.albedo_color=Color(AURA[i]).lerp(Color("c9974a"),.62)
+ mats.hair.albedo_color=Color(HAIR[i])
+ hero.scale=Vector3(1.22,1.07,1.14) if i in [2,5] else Vector3.ONE*1.04
+ hero.get_meta("mane").visible=i in [1,4,6,7]
+ hero.get_meta("crown").visible=i in [2,5,7]
  hud.text=ROSTER[i]+"   /   "+ARTS[i]
 func cast():
  var tint=AURA[chosen]
@@ -108,8 +114,7 @@ func part(root,pos,size,col,roundness=false):
   p.mesh=BoxMesh.new()
  geometry[roundness]=p.mesh
  if not materials.has(col):
-  var m=StandardMaterial3D.new()
-  m.albedo_color=Color(col)
+  var m=Scenery.surface(col,.05,.82,3.0,.45).duplicate()
   if col in ["65edff","ff4961","ffcc69"]:
    m.emission_enabled=true
    m.emission=Color(col)
@@ -134,34 +139,50 @@ var sounds=[]
 func build():
  var tint=paints[stage]
  seed(56)
- var env=Environment.new()
- env.background_mode=Environment.BG_COLOR
- env.background_color=Color("ffdfc6")
- env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
- env.ambient_light_color=Color("ffe6ec")
- env.ambient_light_energy=.52
- env.fog_enabled=true
- env.fog_light_color=Color("e9c3cb").lerp(Color(tint),.54)
- env.fog_density=.022
+ var env=Scenery.environment(tint)
  cam.environment=env
+ lens=CameraAttributesPractical.new()
+ lens.dof_blur_far_distance=24
+ lens.dof_blur_far_transition=30
+ lens.dof_blur_amount=.06
+ cam.attributes=lens
  add_child(cam)
  sun=DirectionalLight3D.new()
  add_child(sun)
- sun.rotation_degrees=Vector3(-42,-33,0)
- sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+ sun.rotation_degrees=Vector3(-19,-146,0)
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
  sun.shadow_enabled=true
+ sun.shadow_blur=1.6
+ sun.light_angular_distance=.6
  sun.directional_shadow_max_distance=42
- sun.light_color=Color("ffecd4")
+ sun.light_color=Color("ffc58a")
+ var fill=DirectionalLight3D.new()
+ add_child(fill)
+ fill.rotation_degrees=Vector3(-28,24,0)
+ fill.light_color=Color("9fb4e8")
+ fill.light_energy=.38
+ fill.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+ weather=Scenery.leaves()
+ add_child(weather)
  land=pivot(self,Vector3.ZERO)
  for region in 8:
   var root=pivot(land,Vector3(0,0,-41.76*region))
   landscape(root,region)
   batch(root)
+  root.add_child(Scenery.terrain(region,paints[region]))
+  root.add_child(Scenery.grass(region,1100))
+ for layer in [[3,11.0,"4a4052",-62.0],[9,19.0,"6d5a73",-92.0]]:
+  var range_mesh=Scenery.ridge(layer[0],6,layer[1],layer[2],layer[3])
+  add_child(range_mesh)
+  range_mesh.reparent(cam)
+  range_mesh.top_level=true
+  range_mesh.set_meta("depth",layer[3])
  resident=pivot(self,Vector3(-3,0,6))
+ var elder=Samurai.build(resident,Samurai.palette("6a3430","48302a","b88d4c","c9c4bc"),"elder")
+ resident.rotation.y=-PI*.65
+ resident.set_meta("rig",elder)
+ settle(elder)
  contact_shadow(resident)
- part(resident,Vector3(0,.75,0),Vector3(.82,1.57,.65),"783e38",true)
- part(resident,Vector3(0,1.66,0),Vector3(.49,.55,.49),"da996c",true)
- part(resident,Vector3(0,1.92,0),Vector3(1.22,.32,1.22),"d9ac58",true)
  token=pivot(self,Vector3(3,1,-14))
  part(token,Vector3.ZERO,Vector3(.48,.48,.48),"ffcc69").rotation.z=.78
  for n in 4: sounds.append(make_sound(n))
@@ -189,12 +210,9 @@ func batch(root):
   root.add_child(inst)
 func landscape(root,stage):
  var tint=paints[stage]
- part(root,Vector3(0,-.21,-9.8),Vector3(140,.4,41.76),"809567")
- for i in 42:
-  part(root,Vector3([-1,1].pick_random()*randf_range(25,54),0,-randf_range(-10,30)),Vector3(21,randf_range(14,53),18),"616483",true)
  for i in 24:
   for j in range(-2,3):
-   part(root,Vector3(j*1.86,.001,10-i*1.74),Vector3(1.83,.04,1.71),["bba795","ad9c94","cdbba5"].pick_random())
+   part(root,Vector3(j*1.86,.001,10-i*1.74),Vector3(1.83,.04,1.71),["8d8072","7b7069","988a78"].pick_random())
  for i in 26:
   var side=1 if i%2 else -1
   var x=side*randf_range(5.55,6.8)
@@ -206,8 +224,7 @@ func landscape(root,stage):
   elif stage==3 or stage==6:
    part(root,Vector3(x,h*.42,z),Vector3(1,h,1),tint).rotation.z=sin(i)*.36
   elif stage==5 or stage==0:
-   part(root,Vector3(x,h*.5,z),Vector3(.39,h,.39),"382a36")
-   part(root,Vector3(x,h,z),Vector3(3.6,2.25,3.4),tint,true)
+   tree(root,Vector3(x+side*.8,0,z),h+1.2,Color(tint).lerp(Color("b5552f"),.45).to_html(false))
   else:
    part(root,Vector3(x,1.1,z),Vector3(.34,2.2,.34),"342231")
    part(root,Vector3(x,2.3,z),Vector3(.65,.88,.65),"ffcc69",true)
@@ -229,17 +246,33 @@ func landscape(root,stage):
    for j in 5:
     part(h,Vector3(0,3.25+j*.32,0),Vector3(6.7-j*.41,.35,6-j*.87),"293049")
    part(h,Vector3(-side*2.85,2,0),Vector3(.45,.82,.45),"ffcc69",true)
-   var tree=pivot(root,Vector3(side*6.4,0,5-i*6))
-   part(tree,Vector3(0,2,0),Vector3(.46,4,.48),"402738")
-   for j in 8:
-    part(tree,Vector3(randf_range(-1.9,1.9),randf_range(3.3,5.4),randf_range(-1.5,1.5)),Vector3(3.6,2.25,3.5),["e37f9a","f9a2af","ffd1cc"].pick_random(),true)
+   tree(root,Vector3(side*6.6,0,5-i*6),randf_range(4.2,5.4),["d9677f","e98b9b","f2b1ad"].pick_random())
   for z in [-6,-25]:
    part(root,Vector3(side*4.7,3,z),Vector3(.52,6,.52),"b83325")
  for z in [-6,-25]:
   for y in [4.5,5.8,6.2]:
    part(root,Vector3(0,y,z),Vector3(2*y+.9,.38,.53),"282337" if y>6 else "be3724")
  for i in 220:
-  part(root,Vector3(randf_range(-6,6),.04,randf_range(-30,10)),Vector3(.12,.025,.07),"ffb0ba",true)
+  part(root,Vector3(randf_range(-6,6),.035,randf_range(-30,10)),Vector3(.1,.006,.06),"c97a6a").rotation.y=randf()*TAU
+func prop(root,mesh,pos,size,mat=null):
+ var p=MeshInstance3D.new()
+ p.mesh=mesh
+ p.material_override=mat
+ root.add_child(p)
+ p.position=pos
+ p.scale=size
+ return p
+func tree(root,pos,h,color):
+ var bark=Scenery.surface("4a3128",.06,.95,8.0,.6)
+ var wood=Scenery.trunk()
+ prop(root,wood,pos+Vector3.UP*h*.36,Vector3(.55,h*.72,.55),bark)
+ for k in 5:
+  var a=TAU*k/5+pos.z
+  var reach=Vector3(cos(a),0,sin(a))*h*.24
+  var limb=prop(root,wood,pos+Vector3.UP*h*.7+reach*.5,Vector3.ONE,bark)
+  limb.basis=Basis(Quaternion(Vector3.UP,(reach+Vector3.UP*h*.2).normalized())).scaled_local(Vector3(.2,h*.36,.2))
+  prop(root,Scenery.canopy(color),pos+Vector3.UP*(h*.8+randf_range(-.25,.45))+reach,Vector3.ONE*randf_range(1.9,2.7))
+ prop(root,Scenery.canopy(color),pos+Vector3.UP*h,Vector3.ONE*3.0)
 var contact_material
 func contact_shadow(actor):
  if not contact_material:
@@ -261,63 +294,29 @@ func contact_shadow(actor):
  actor.add_child(shadow)
  shadow.position.y=.035
 
+# Poses set before a skeleton's first frame are ignored, so apply one after it.
+func settle(actor):
+ await get_tree().process_frame
+ if is_instance_valid(actor.skeleton): Samurai.animate(actor,{},1.0)
 func fighter(pos,enemy):
  var p=pivot(self,pos)
- var cloth=paints[stage] if enemy else "20284a"
- var skin="302533" if enemy else "e4ab82"
- var trim="ff4961" if enemy else "efa539"
- if not enemy:
-  var model=GLTFDocument.new()
-  var source=GLTFState.new()
-  if model.append_from_file("res://wanderer.glb",source)==OK:
-   p.add_child(model.generate_scene(source))
-   rig=p.find_children("*","Skeleton3D",true,false)[0]
-   body=p.find_children("*","MeshInstance3D",true,false)[0]
-   var mane=pivot(p,Vector3.ZERO)
-   mane.name="mane"
-   var crown=pivot(p,Vector3.ZERO)
-   crown.name="crown"
-   for side in [-1,1]:
-    part(mane,Vector3(side*.14,1.56,.265),Vector3(.18,1.1,.21),"261c34",true).rotation.x=-.24
-    part(crown,Vector3(side*.2,2,0),Vector3(.055,.43,.06),"ffcc69").rotation.z=-side*.8
+ var mats
+ if enemy:
+  mats=Samurai.palette(Color(paints[stage]).darkened(.6).to_html(false),Color(paints[stage]).darkened(.45).to_html(false),"9a3b35")
  else:
-  part(p,Vector3(0,1.15,0),Vector3(.69,.86,.52),cloth,true)
-  part(p,Vector3(0,1.76,0),Vector3(.51,.61,.52),skin,true)
-  for k in 4:
-   part(p,Vector3(0,.85+k*.13,0),Vector3(.81-k*.04,.1,.56),"241b35")
- for s in [-1,1]:
-  if enemy: part(p,Vector3(s*.11,1.77,-.22),Vector3(.09,.04,.06),trim)
-  var leg=pivot(p,Vector3(s*.18,.85,0))
-  leg.name="left" if s<0 else "right"
-  if enemy: part(leg,Vector3(0,-.3,0),Vector3(.31,.63,.39),cloth)
-  if enemy: part(leg,Vector3(0,-.7,-.05),Vector3(.24,.29,.39),"221a28")
-  if enemy:
-   part(p,Vector3(s*.53,1.48,.35),Vector3(.42,1.53,.23),"211b31").rotation.z=-s*.65
- var arm=pivot(p,Vector3(.36,1.4,0))
- arm.name="arm"
- if enemy: part(p,Vector3(-.41,1.21,0),Vector3(.23,.63,.32),cloth)
- if enemy: part(arm,Vector3(.16,-.19,-.2),Vector3(.28,.31,.72),cloth).rotation.x=-.5
- var mount=arm
- if not enemy:
-  mount=BoneAttachment3D.new()
-  rig.add_child(mount)
-  mount.bone_name="RightCuff"
- var blade=pivot(mount,Vector3(.2,-.29,-.52) if enemy else Vector3(0,.446,0))
- blade.rotation.z=-1.24
- var doc=GLTFDocument.new()
- var data=GLTFState.new()
- if not enemy and FileAccess.file_exists("res://blade.glb") and doc.append_from_file("res://blade.glb",data)==OK:
-  blade.add_child(doc.generate_scene(data))
-  for mesh in blade.find_children("*","MeshInstance3D",true,false):
-   for surface in mesh.mesh.get_surface_count():
-    var metal=mesh.mesh.surface_get_material(surface).duplicate()
-    metal.albedo_color=Color({"Indigo":"172141","Gilt":"edb253","Stormsteel":"99e7ff"}.get(metal.resource_name,"cccccc"))
-    metal.metallic=.48
-    metal.roughness=.25
-    mesh.set_surface_override_material(surface,metal)
+  mats=Samurai.palette("20284a","141a30","c9974a")
+ var actor=Samurai.build(p,mats)
+ p.set_meta("rig",actor)
+ var skeleton=actor.skeleton
+ if enemy:
+  Samurai.extra(skeleton,"head",Samurai.ornament(mats,"helmet"))
  else:
-  part(blade,Vector3(0,.74,0),Vector3(.064,1.52,.048),"ff4961" if enemy else "65edff")
-  part(blade,Vector3(0,.14,0),Vector3(.27,.06,.18),"e0af51")
+  rig=skeleton
+  body=actor.body
+  p.set_meta("mane",Samurai.extra(skeleton,"head",Samurai.ornament(mats,"mane")))
+  p.set_meta("crown",Samurai.extra(skeleton,"head",Samurai.ornament(mats,"crescent")))
+  Samurai.extra(skeleton,"chest",Samurai.ornament(mats,"cape"))
+ settle(actor)
  contact_shadow(p)
  return p
 func rect(x,y,w,h,color):
@@ -411,8 +410,8 @@ func _ready():
 func enter_region(index):
  stage=index
  land.position.z=41.76*stage
- cam.environment.fog_light_color=Color("e9c3cb").lerp(Color(paints[stage]),.54)
- sun.light_energy=.85 if stage in [0,3,6] else .56
+ Scenery.recolor(cam.environment,paints[stage])
+ sun.light_energy=1.75 if stage in [0,3,6] else 1.35
  resident.visible=stage in [0,4]
  quest=get_tree().get_meta("quest"+str(stage),0)
  token.visible=resident.visible and quest==1
@@ -422,21 +421,10 @@ func enter_region(index):
   var p=fighter([Vector3(-1,0,0),Vector3(2,0,-10),Vector3(0,0,-22)][i],true)
   if i==2:
    p.scale*=1.34
-   for side in [-1,1]:
-    match stage:
-     0,5:
-      for k in 5:
-       part(p,Vector3(side*(.82+k*.13),1.25+k*.11,.28),Vector3(.32,1.44,.14),paints[stage],true).rotation.z=-side*(.54+k*.17)
-     1:
-      part(p,Vector3(side*.58,1.2,0),Vector3(.42,.46,.42),"ffcc69",true)
-     2,7:
-      part(p,Vector3(side*.22,2.13,0),Vector3(.12,.7,.13),"27243a").rotation.z=-side*.45
-     3,6:
-      for k in 4:
-       part(p,Vector3(side*(1+.3*sin(k)),.5+k*.6,0),Vector3(.26,.42,.26),paints[stage]).rotation.z=.72
-     4:
-      for k in 3:
-       part(p,Vector3(side*.85,.75+k*.55,.32),Vector3(1.5,.09,.12),"bc3348").rotation.z=side*(k-1)*.66
+   var actor=p.get_meta("rig")
+   var style=["cape","banner","horns","cape","banner","crescent","mane","cape"][stage]
+   Samurai.extra(actor.skeleton,"head" if style in ["horns","crescent","mane"] else "chest",Samurai.ornament(actor.mats,style))
+   Samurai.extra(actor.skeleton,"head",Samurai.ornament(actor.mats,"horns" if stage%2 else "crescent"))
   foes.append({"p":p,"hp":240+stage*20 if i==2 else 60,"wait":.6,"wind":0.0,"boss":i==2,"phase":false})
 
 func travel(direction):
@@ -483,6 +471,16 @@ func cue(n):
 func quality(low):
  lightweight=low
  sun.shadow_enabled=not low
+ var env=cam.environment
+ env.ssao_enabled=not low
+ env.glow_enabled=not low
+ lens.dof_blur_far_enabled=not low
+ get_viewport().msaa_3d=Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
+ weather.amount=60 if low else 170
+ for node in land.find_children("*","MultiMeshInstance3D",true,false):
+  var data=node.multimesh
+  if data.mesh is ArrayMesh and data.mesh.surface_get_material(0)==Scenery.wind_material():
+   data.visible_instance_count=data.instance_count/3 if low and data.instance_count>300 else -1
  get_viewport().scaling_3d_scale=.72 if low else 1.0
  get_tree().set_meta("low",low)
  refresh_status()
@@ -493,16 +491,22 @@ func refresh_status():
 func update_cam():
  # Keep a useful orbit radius at the roadside by sliding along the road.
  var target=hero.position+Vector3.UP*1.48
- var offset=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
+ var right=Vector3(cos(yaw),0,-sin(yaw))*.34
+ var offset=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance+right
  offset.x=clampf(offset.x,-4.28-target.x,4.28-target.x)
- if offset.length()<2.6:
-  offset.y=sqrt(maxf(0,2.6*2.6-offset.x*offset.x-offset.z*offset.z))
+ if offset.length()<2.62:
+  offset.y=sqrt(maxf(0,2.62*2.62-offset.x*offset.x-offset.z*offset.z))
  cam.position=target+offset
+ cam.h_offset=randf_range(-1,1)*shake*.09
+ cam.v_offset=randf_range(-1,1)*shake*.09
  hero.visible=true
  cam.near=.08
- cam.far=112
- cam.fov=61
- cam.look_at(target)
+ cam.far=240
+ cam.fov=56
+ cam.look_at(target+right)
+ weather.position=Vector3(0,5,hero.position.z-6)
+ for node in cam.get_children():
+  if node.has_meta("depth"): node.global_position=Vector3(0,0,cam.global_position.z+node.get_meta("depth"))
 
 func effect(pos,r,col,duration=0.0):
  var ring=MeshInstance3D.new()
@@ -522,6 +526,14 @@ func effect(pos,r,col,duration=0.0):
  tw.tween_property(ring,"scale",Vector3.ONE*.05,.28)
  tw.tween_callback(ring.queue_free)
  return ring
+func impact(pos,color,power):
+ var p=Scenery.sparks(color)
+ add_child(p)
+ p.position=pos
+ p.emitting=true
+ get_tree().create_timer(.7).timeout.connect(p.queue_free)
+ shake=maxf(shake,power)
+ if DisplayServer.get_name()!="headless" and not testing and "--campaign" not in OS.get_cmdline_user_args(): freeze_frame=maxf(freeze_frame,.035+power*.06)
 func cancel_warning(p):
  if markers.has(p):
   markers[p].queue_free()
@@ -543,12 +555,8 @@ func strike(dmg,reach):
    dmg=roundi(dmg*(1.0-stage*.045))
   e.hp-=dmg
   ult=mini(100,ult+15)
-  for j in 6:
-   var arc=part(self,e.p.position+Vector3(randf_range(-.5,.5),1+j*.48,0),Vector3(.055,.87,.055),AURA[chosen])
-   arc.rotation.z=randf_range(-.8,.8)
-   var tw=create_tween()
-   tw.tween_property(arc,"scale",Vector3.ONE*.001,.24)
-   tw.tween_callback(arc.queue_free)
+  e.p.set_meta("hit",.3)
+  impact(e.p.position+Vector3(0,1.35,0),"ffd9a0" if dmg<30 else AURA[chosen],.45 if dmg<30 else .9)
   if e.hp<=0:
    cancel_warning(e.p)
    e.p.queue_free()
@@ -624,12 +632,12 @@ func _input(ev):
   yaw=wrapf(yaw-ev.screen_relative.x*.0026,-PI,PI)
   pitch=clampf(pitch+ev.screen_relative.y*.0026,.065,.65)
  if ev is InputEventMouseButton and ev.pressed:
-  if ev.button_index==MOUSE_BUTTON_WHEEL_UP: distance=maxf(3.5,distance-.45)
-  if ev.button_index==MOUSE_BUTTON_WHEEL_DOWN: distance=minf(7,distance+.45)
+  if ev.button_index==MOUSE_BUTTON_WHEEL_UP: distance=maxf(2.9,distance-.45)
+  if ev.button_index==MOUSE_BUTTON_WHEEL_DOWN: distance=minf(6.2,distance+.45)
  if ev is InputEventKey and ev.pressed and ev.keycode==KEY_C:
   pitch=.21
   yaw=0
-  distance=5.4
+  distance=3.9
  if swing>0 or roll>0: return
  if ev is InputEventMouseButton and ev.pressed and ev.button_index==1:
   strike(20 if combo%3!=2 else 32,2.65)
@@ -660,16 +668,14 @@ func _input(ev):
      hp=mini(100,hp+14)
 func move_dir():
  return Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))).normalized().rotated(Vector3.UP,yaw)
-func pose(bone,x,y=0.0):
- var index=rig.find_bone(bone)
- var rest=rig.get_bone_rest(index).basis
- rig.set_bone_pose_rotation(index,(Basis(Vector3.RIGHT,x)*Basis(Vector3.UP,y)*rest).get_rotation_quaternion())
-func walk(p,moving):
- var a=sin(time*13)*.58 if moving else 0.0
- p.get_node("left").rotation.x=a
- p.get_node("right").rotation.x=-a
 func _physics_process(dt):
  if state!="play": return
+ if freeze_frame>0:
+  freeze_frame-=dt
+  update_cam()
+  return
+ shake=move_toward(shake,0.0,dt*4)
+ hurt-=dt
  if cinematic>0:
   cinematic=maxf(0,cinematic-dt)
   hero.visible=false
@@ -710,18 +716,10 @@ func _physics_process(dt):
   stride+=moved*2.3
   if floori(stride/PI)!=old_step: cue(3)
  token.rotation.y=time*2
+ if resident.visible: Samurai.animate(resident.get_meta("rig"),{"clock":time},dt)
  if v.length()>.1 and swing<=0: hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-v.x,-v.z),1-exp(-22*dt))
  ward-=dt
- var gait=sin(stride)*(.65 if running else .52) if moved>.001 else 0.0
- var cut=sin(swing*9.24)
- for side in ["Left","Right"]:
-  var step=gait if side=="Left" else -gait
-  pose(side+"Leg",step)
-  pose(side+"Boot",-maxf(0,step)*.85)
-  pose(side+"Arm",-step*.6 if side=="Left" else (.9 if guard>0 else .72*cut-step*.35))
- pose("Chest",-.52 if roll>0 else -.08,cut*1.2*(-1 if combo%2 else 1))
- walk(hero,v.length()>.1)
- pose("RightCuff",.35*cut,(-.85 if guard>0 else .8*cut))
+ Samurai.animate(hero.get_meta("rig"),{"clock":time,"stride":stride,"move":1.0 if moved>.001 else 0.0,"run":clampf((pace-5.0)/2.7,0,1),"phase":1.0-swing/.34 if swing>0 else -1.0,"combo":posmod(combo-1,3),"guard":guard>0,"hit":hurt,"roll":roll},dt)
  update_cam()
  message.text="Sentries left   "+str(foes.size()-1) if foes.size()>0 else "Seal claimed    /    Follow the road north"
  if resident.visible:
@@ -748,32 +746,35 @@ func _physics_process(dt):
     cancel_warning(p)
     e.wind=0
     e.wait=.6
-    p.get_node("arm").rotation.x=0
     if d>.1: p.look_at(hero.position)
     cinematic=1.4
     cue(1)
-    for k in 12:
-     var angle=TAU*k/12
-     part(p,Vector3(sin(angle)*1.22,1.55+cos(angle)*1.22,.46),Vector3(.13,.46,.12),paints[stage]).rotation.z=-angle
+    impact(p.position+Vector3.UP*1.6,"ff6a3c",1.0)
     return
     effect(p.position,4,"ff4961")
+  var hit=p.get_meta("hit",0.0)-dt
+  p.set_meta("hit",hit)
   if e.get("freeze",0)>0:
    e.freeze-=dt
-   p.get_node("arm").rotation.x=0
    continue
-  if d>10 and not e.boss and e.wind<=0: continue
+  if d>10 and not e.boss and e.wind<=0:
+   Samurai.animate(p.get_meta("rig"),{"clock":time+p.position.x},dt)
+   continue
   if d>.1: p.look_at(hero.position)
   e.wait-=dt
   var reach=3.5 if e.phase else 2.45
-  walk(p,d>1.7 and e.wind<=0)
+  var walking=d>1.7 and e.wind<=0
+  var steps=p.get_meta("stride",0.0)+(dt*7.0 if walking else 0.0)
+  p.set_meta("stride",steps)
+  Samurai.animate(p.get_meta("rig"),{"clock":time+p.position.x,"stride":steps,"move":1.0 if walking else 0.0,"phase":1.0-p.get_meta("slash",0.0)/.34 if p.get_meta("slash",0.0)>0 else -1.0,"combo":2,"windup":clampf(1.25-e.wind*1.4,0,1) if e.wind>0 else 0.0,"hit":hit},dt)
+  p.set_meta("slash",p.get_meta("slash",0.0)-dt)
   if e.wind>0:
    e.wind-=dt
-   p.get_node("arm").rotation.x=1.4*minf(1,e.wind*7)
    if markers.has(p): markers[p].position=p.position+Vector3.UP*.12
    message.text="INCOMING   /   F to parry"
    if e.wind<=0:
     cancel_warning(p)
-    p.get_node("arm").rotation.x=0
+    p.set_meta("slash",.2)
     effect(p.position,reach,"ff4961")
     e.wait=.7-stage*.045
     if d<reach and roll<=0 and ward<=0:
@@ -782,8 +783,11 @@ func _physics_process(dt):
       e.wait=2
       ult=mini(100,ult+40)
       effect(hero.position,2,"ffcc69")
+      impact(hero.position.lerp(p.position,.4)+Vector3.UP*1.4,"ffc45a",1.0)
      else:
       cue(1)
+      hurt=.3
+      impact(hero.position+Vector3.UP*1.25,"ff5a48",.8)
       hp=maxi(0,hp-(24 if e.boss else 14))
       if hp==0: state="lost"
   elif d>1.7:
@@ -802,8 +806,8 @@ func boss_attack(dt,e):
  if stage==7 and e.hp<116 and not e.has("final"):
   e.final=true
   e.p.scale*=1.15
-  for s in [-1,1]:
-   part(e.p,Vector3(s*.66,1.9,0),Vector3(.19,1.65,.22),"984fde").rotation.z=-s*1.04
+  var actor=e.p.get_meta("rig")
+  Samurai.extra(actor.skeleton,"chest",Samurai.ornament(actor.mats,"banner"))
   timer=0
  if e.has("final"): message.text="SHION   /   TOTALITY    "+str(e.hp)+" HP"
  timer-=dt
@@ -903,11 +907,12 @@ func campaign_check():
 
 func road_check():
  key(KEY_ENTER)
- assert(rig.get_bone_count()==9 and body.skin!=null)
- var changed=0
- for i in body.mesh.get_surface_count():
-  if body.get_surface_override_material(i): changed+=1
- assert(changed==3)
+ assert(rig.get_bone_count()==16 and body.skin!=null and body.mesh.get_surface_count()>=7)
+ var cloth=hero.get_meta("rig").mats.cloth
+ key(KEY_2)
+ var second=cloth.albedo_color
+ key(KEY_1)
+ assert(cloth.albedo_color!=second)
  for i in 8:
   key(KEY_1+i)
   assert(chosen==i)
