@@ -6,12 +6,12 @@ const MOTIONS = {
 	"RollForward":"Dodge","RollBack":"Dodge","DodgeLeft":"Dodge","DodgeRight":"Dodge",
 	"Stagger":"Hit","Block":"Parry","Jog":"Walk","Sprint":"Walk",
 	"Draw":"Recovery","Victory":"Recovery","Revive":"Recovery","Death":"Hit",
-	"Cast":"Cut2","RenUltimate":"Cut3"
+	"Cast":"Cut2","Transform":"Recovery"
 }
 var forest = false
 
 func equip(character:String,low:=false) -> bool:
-	forest = character in ["Ren","Sentry"]
+	forest = character in ROSTER or character in ["Sentry","Warden","Ronin"]
 	if not forest:
 		return super.equip(character,low)
 	var scene = load("res://integration/cast/%s%s.glb"%[character,"_low" if low else ""]) as PackedScene
@@ -35,7 +35,7 @@ func equip(character:String,low:=false) -> bool:
 func play(clip:StringName) -> bool:
 	if not forest:
 		return super.play(clip)
-	var key = MOTIONS.get(clip,clip)
+	var key = "Cut3" if String(clip).ends_with("Ultimate") else MOTIONS.get(clip,clip)
 	if not player.has_animation(key):
 		return false
 	previous = -1
@@ -63,3 +63,16 @@ func socket_world(socket: StringName) -> Transform3D:
 			return rig.global_transform * rig.get_bone_global_pose(index)
 	push_error("Missing socket %s" % socket)
 	return Transform3D.IDENTITY
+
+const FOREST_EVENTS = {
+	"Cut1":{0.25:"trail_open",0.73:"trail_close"},
+	"Cut2":{0.20:"trail_open",0.75:"trail_close"},
+	"Cut3":{0.31:"trail_open",0.79:"trail_close"},
+	"Parry":{0.21:"guard_raise"}, "Recovery":{0.88:"settle"}
+}
+func _emit_until(clip: StringName, phase: float):
+	var events: Dictionary = FOREST_EVENTS if forest else EVENTS
+	for time in events.get(clip, {}):
+		if previous < time and time <= phase:
+			cue.emit(clip, events[clip][time])
+	previous = phase

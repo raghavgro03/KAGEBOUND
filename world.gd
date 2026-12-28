@@ -384,7 +384,7 @@ func enter_region(index):
   var p=fighter([Vector3(-1,0,0),Vector3(2,0,-10),Vector3(0,0,-22)][i],true)
   if i==2:
    p.scale*=1.34
-  Presentation.costume(p,names_list[stage] if i==2 else "Sentry",lightweight)
+  Presentation.costume(p,names_list[stage] if i==2 else ("Sentry" if i==0 else ["Ronin","Warden"][stage%2]),lightweight)
   foes.append({"p":p,"hp":240+stage*20 if i==2 else 60,"wait":.6,"wind":0.0,"boss":i==2,"phase":false})
 
 func travel(direction):

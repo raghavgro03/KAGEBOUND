@@ -42,7 +42,7 @@ func _ready():
 		push_error("Ren requires Godot asset import")
 		return
 	var factory = Legacy.new()
-	factory.contact_shadow(player)
+	gfx.ground_contact(player)
 	for i in 4: samples.append(factory.make_sound(i))
 	factory.free()
 	add_child(sound)
@@ -61,7 +61,7 @@ func _ready():
 	camera.look_at(player.global_position + Vector3(.4,1,-.65))
 
 func dress_region(id,tile):
-	preload("res://integration/cedar/dress.gd").tile(tile,COLORS[id])
+	preload("res://integration/cedar/dress.gd").tile(tile,COLORS[id],gfx.surfaces)
 	preload("res://integration/presentation.gd").dress_npcs(tile)
 	for node in tile.get_children():
 		if node is MeshInstance3D and node.material_override==tile.palette.get("468a99"):
@@ -188,9 +188,7 @@ func start_duel(id,location):
 	body.add_child(guardian)
 	guardian.rotation.y=PI
 	guardian.equip(BOSSES[id],gfx.quality<2)
-	var factory=Legacy.new()
-	factory.contact_shadow(body)
-	factory.free()
+	gfx.ground_contact(body)
 	fight.boss_phase_changed.connect(phase_change)
 	fight.animation_requested.connect(animate)
 	fight.visual_effect.connect(effect)
@@ -198,7 +196,7 @@ func start_duel(id,location):
 	feedback = preload("res://integration/combat/feedback.gd").new()
 	fight.add_child(feedback)
 	# Journey already owns the elemental bursts. Do not request a second burst.
-	feedback.bind(fight)
+	feedback.bind(fight,gfx)
 	feedback.register(hero,champion,champion)
 	feedback.register(enemy,guardian,guardian)
 	feedback.reduced_motion = shoulder.reduced
@@ -234,7 +232,7 @@ func effect(actor,event):
 		play_sound(2)
 	elif event=="hit": play_sound(1)
 	elif event=="parry":
-		champion.play("PerfectParry")
+		if feedback.reduced_motion: champion.play("PerfectParry")
 		play_sound(2)
 	elif event in ["light","heavy"]: play_sound(0)
 
@@ -347,7 +345,7 @@ func verify():
 			# Let newly streamed static bodies sync with the physics server.
 			for i in 3: await get_tree().physics_frame
 			command(KEY_E)
-			assert(fight and enemy.id==BOSSES[id] and hero.id==champion.ROSTER[id] and guardian.player.has_animation("Transform"))
+			assert(fight and enemy.id==BOSSES[id] and hero.id==champion.ROSTER[id] and guardian.rig.get_bone_count()==57 and guardian.player.has_animation("Recovery"))
 			# Start at sword range and use only normal combat actions.
 			player.position=enemy.body.position+Vector3.BACK*1.65
 			for tick in 5400:

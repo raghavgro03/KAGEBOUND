@@ -15,7 +15,13 @@ func run():
 				paving += part.multimesh.instance_count
 		assert(paving==120 and road.has_node("CampaignArt"))
 	assert(main.hero.get_node("Costume").rig.get_bone_count()>9)
-	assert(main.foes[2].p.get_node("Costume").player.has_animation("Transform"))
+	for foe in main.foes:
+		var cast = foe.p.get_node("Costume")
+		assert(cast.rig.get_bone_count()==57 and cast.play("Transform"))
+		assert(cast.player.assigned_animation=="Recovery")
+	main.visuals.gfx.set_wind(Vector2(0,1),1.25)
+	for surface in ["foliage","canopy","water"]:
+		assert(main.visuals.gfx.surfaces[surface].get_shader_parameter("wind_dir")==Vector2(0,1))
 	main.key(KEY_ENTER)
 	main.key(KEY_F7)
 	assert(main.shoulder.tracking and main.yaw==0)
@@ -41,6 +47,30 @@ func run():
 	j.zoom = 6
 	j._input(ev)
 	assert(j.zoom==3.0)
+	j.player.position = j.center(0)+Vector3(0,.05,-29)
+	j.stream(j.player.position)
+	for i in 3: await physics_frame
+	j.command(KEY_E)
+	assert(j.fight and j.enemy.id=="Kuroha")
+	var contacts = []
+	j.feedback.camera_impact.connect(func(amount,event): contacts.append([amount,event.outcome]))
+	j.player.position = j.enemy.body.position+Vector3.BACK*1.6
+	j.hero.face(j.enemy.body.position)
+	j.enemy.face(j.player.position)
+	var health = j.hero.hp
+	assert(j.fight.act(j.hero,"block"))
+	j.fight.resolve(j.enemy,j.hero)
+	assert(contacts.size()==1 and contacts[0][1]=="parry" and contacts[0][0]>0)
+	assert(j.hero.hp==health and j.champion.player.assigned_animation=="Parry")
+	assert(j.champion.player.speed_scale==0 and j.guardian.player.speed_scale==0)
+	for i in 8: j.feedback._process(1.0/60)
+	assert(j.champion.player.speed_scale==1 and j.guardian.player.speed_scale==1)
+	j.fight.act(j.hero,"release")
+	assert(j.fight.act(j.hero,"light"))
+	assert(j.feedback.views[j.hero].clip=="Cut1")
+	j.end_duel(false)
+	assert(j.champion.player.speed_scale==1)
+	print("RIGGED PARRY PASS")
 	ev.keycode = KEY_ESCAPE
 	j._input(ev)
 	await scene_changed
