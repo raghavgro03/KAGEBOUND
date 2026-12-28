@@ -110,12 +110,14 @@ func _physics_process(dt):
 	advance(dt)
 
 func advance(dt):
+	if dt <= 0: return
 	for a in fighters.duplicate():
 		if not is_instance_valid(a.body):
 			detach(a)
 	if finished:
 		return
 	for a in fighters:
+		if finished: break
 		if a.hp <= 0 or not a.exposed: continue
 		if a.target != null:
 			if a.target.hp <= 0 or not a.target.exposed or a.body.global_position.distance_to(a.target.body.global_position) > 18 or not visible_to(a,a.target):
@@ -141,7 +143,7 @@ func advance(dt):
 			cue(a, Elements.NAMES[a.id] if a.move in ["skill","ultimate"] else a.move)
 		if a.age >= a.startup and old < a.startup + 0.1:
 			for b in fighters.duplicate():
-				if a.move == "": break
+				if a.move == "" or finished: break
 				if b.hostile == a.hostile or b.hp <= 0 or not b.exposed or b.get_instance_id() in a.hits: continue
 				if overlaps(a,b) and visible_to(a,b):
 					a.hits.append(b.get_instance_id())
