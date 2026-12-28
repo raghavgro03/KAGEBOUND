@@ -1,0 +1,83 @@
+extends Node3D
+
+var game
+var gfx
+var combined := "--combined" in OS.get_cmdline_user_args()
+var testing := "--measure" in OS.get_cmdline_user_args()
+var region := -1
+var renderer := RenderingServer.get_current_rendering_method()
+
+func _ready():
+	game = load("res://journey.tscn" if combined else "res://world.tscn").instantiate()
+	if not combined:
+		game.file = "user://forest_study_%s.txt" % Time.get_ticks_usec()
+	add_child(game)
+	if combined:
+		gfx = game.gfx
+		game.player.position = game.center(0) + Vector3(0,.1,10)
+		game.stream(game.player.position)
+		game.orbit()
+	else:
+		game.key(KEY_ENTER)
+		gfx = preload("res://graphics/graphics_manager.gd").new()
+		add_child(gfx)
+		game.update_cam()
+		if testing:
+			game.effect(game.hero.position + Vector3.FORWARD*2,1.5,"ff4961",1)
+	if testing:
+		for i in 6:
+			await get_tree().physics_frame
+		game.process_mode = Node.PROCESS_MODE_DISABLED
+		gfx.process_mode = Node.PROCESS_MODE_ALWAYS
+		if combined:
+			gfx.set_quality(2)
+		await capture("before")
+	if not combined:
+		gfx.bind(game.cam,game.sun)
+	gfx.set_quality(2)
+	gfx.golden_hour()
+	if testing:
+		await measure()
+
+func _process(_dt):
+	if gfx and gfx.cinematic:
+		var id: int = game.current(game.player.position) if combined else game.stage
+		if id != region:
+			region = id
+			gfx.golden_hour(id)
+
+func capture(tag: String):
+	for i in (3 if tag.begins_with("palette") else 10):
+		await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var path := "user://%s_%s_%s.png" % [renderer,"journey" if combined else "road",tag]
+	if img.save_png(path) != OK:
+		push_error(path)
+	print(ProjectSettings.globalize_path(path))
+
+func measure():
+	await capture("after")
+	for q in 3:
+		gfx.set_quality(q)
+		for i in 6:
+			await RenderingServer.frame_post_draw
+		var start := Time.get_ticks_usec()
+		var calls := 0
+		for i in 15:
+			await RenderingServer.frame_post_draw
+			calls += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		print("MEASURE ",renderer," ",q," ms ",(Time.get_ticks_usec()-start)/15000.0," draws ",calls/15.0)
+	for i in 8:
+		if combined:
+			game.command(KEY_1+i)
+			assert(game.selected == i)
+		else:
+			game.equip(i)
+			assert(game.chosen == i)
+		gfx.golden_hour(i)
+		await capture("palette%d"%i)
+	assert(gfx.set_focus(4) == (renderer == "forward_plus"))
+	await capture("focus")
+	gfx.set_focus(4,false)
+	print("PASS forest")
+	get_tree().quit()

@@ -50,6 +50,8 @@ func set_quality(level: int) -> void:
 	env.glow_intensity = 0.55
 	get_viewport().mesh_lod_threshold = [4.0, 2.0, 1.0, 0.6][quality]
 	get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0, 1.0][quality]
+	if cinematic:
+		cinematic.configure(self)
 
 func set_weather(amount: float) -> void:
 	target_weather = clampf(amount, 0, 1)
@@ -70,6 +72,9 @@ func _process(delta: float) -> void:
 	surfaces.terrain.set_shader_parameter("wetness", weather)
 	for mat in [surfaces.water, surfaces.foliage]:
 		mat.set_shader_parameter("wind", 0.75 + weather * 1.15)
+	if cinematic:
+		cinematic.update(self)
+		return
 	var angle := (hour - 6) * PI / 12
 	var day := smoothstep(-0.14, 0.75, sin(angle))
 	var direction := Vector3(-0.32, sin(angle), -cos(angle)).normalized()
@@ -190,3 +195,16 @@ func precipitation(is_rain: bool) -> CPUParticles3D:
 	p.particle_flag_align_y = is_rain
 	add_child(p)
 	return p
+
+var cinematic
+
+func golden_hour(region := 0) -> void:
+	assert(is_instance_valid(view), "Call bind before golden_hour")
+	if not cinematic:
+		cinematic = preload("res://graphics/golden_hour.gd").new()
+		cinematic.install(self)
+	cinematic.region = clampi(region, 0, 8)
+	cinematic.update(self)
+
+func set_focus(metres: float, enabled := true) -> bool:
+	return cinematic != null and cinematic.focus(view, metres, enabled)
