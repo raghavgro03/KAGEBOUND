@@ -1,0 +1,115 @@
+extends Node3D
+
+# Raw GLB works without editor imports, just like pavilion.glb.
+static var meshes := {}
+static var finishes := {}
+var batches := {}
+var pending := []
+var surfaces
+var hue: Color
+var max_batch_us := 0
+
+static func prepare():
+	if not meshes.is_empty():
+		return
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file("res://assets/world/cedar.glb",state) != OK:
+		push_error("Missing cedar kit")
+		return
+	var library := doc.generate_scene(state)
+	for piece in library.find_children("*","MeshInstance3D",true,false):
+		meshes[String(piece.name)] = piece.mesh
+	library.free()
+
+static func finish(key):
+	if not finishes.has(key):
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = .21 if key in ["Falls","Deck"] else .88
+		finishes[key] = m
+	return finishes[key]
+
+func put(key, pos, scale_by=Vector3.ONE, yaw=0.0, color=Color.WHITE):
+	var zone = Vector2i(floor(pos.x/26),floor(pos.z/26))
+	var id = [key,zone]
+	if not batches.has(id):
+		batches[id] = []
+	batches[id].append([Transform3D(Basis(Vector3.UP,yaw).scaled_local(scale_by),pos),color])
+
+func plant(p,h):
+	var size = Vector3(1,h/5.4,1)
+	var yaw = sin(p.x+p.z)*5
+	put("Bark",p,size,yaw)
+	put("Spray",p,size,yaw,hue.lightened(.065*(1+sin(p.z))))
+	put("Sedge",p,size*1.65,yaw,Color("61723e"))
+
+func home(p,yaw):
+	put("Cedar",p,Vector3.ONE,yaw)
+	put("Roof",p,Vector3.ONE,yaw)
+	put("Lamp",p+Vector3(2.37,0,2.91).rotated(Vector3.UP,yaw),Vector3.ONE*.85)
+
+func flush():
+	for id in batches.keys():
+		if id[0] in ["Sedge","Track","Crag"]:
+			pending.append(id)
+		else:
+			emit_batch(id)
+	set_process(not pending.is_empty())
+
+func _process(_delta):
+	var start = Time.get_ticks_usec()
+	while not pending.is_empty():
+		emit_batch(pending.pop_back())
+		if Time.get_ticks_usec()-start>750:
+			break
+	max_batch_us = maxi(max_batch_us,Time.get_ticks_usec()-start)
+	set_process(not pending.is_empty())
+
+func emit_batch(id):
+	var key = id[0]
+	var far = {"Spray":"Distant","Roof":"RoofFar","Cedar":"CedarFar"}.get(key)
+	var choices = [key,far] if far else [key]
+	for part in choices:
+		var data := MultiMesh.new()
+		data.transform_format = MultiMesh.TRANSFORM_3D
+		data.use_colors = true
+		data.mesh = meshes[part]
+		data.instance_count = batches[id].size()
+		for i in data.instance_count:
+			var item = batches[id][i]
+			data.set_instance_transform(i,item[0])
+			data.set_instance_color(i,item[1])
+		var group := MultiMeshInstance3D.new()
+		group.multimesh = data
+		group.material_override = finish(part)
+		if surfaces and key in ["Sedge","Spray"] and surfaces.foliage:
+			group.material_override = surfaces.foliage
+		group.visibility_range_end = 38 if key in ["Sedge","Track"] else 92
+		if far:
+			if part==far:
+				group.visibility_range_begin = 42
+			else:
+				group.visibility_range_end = 42
+		if part in ["Sedge","Track","Distant","Falls"]:
+			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(group)
+	batches.erase(id)
+
+# Local fallback. Triplanar sampling keeps the same grain scale across seams.
+static var grain: ImageTexture
+static func weather(m: StandardMaterial3D):
+	if grain == null:
+		var noise := FastNoiseLite.new()
+		noise.seed = 317
+		noise.frequency = .086
+		noise.fractal_octaves = 5
+		var img = noise.get_seamless_image(256,256)
+		img.generate_mipmaps()
+		grain = ImageTexture.create_from_image(img)
+	m.albedo_texture = grain
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE*.18
+	m.albedo_color = m.albedo_color.lightened(.18)

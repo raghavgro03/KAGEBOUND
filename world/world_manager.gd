@@ -10,6 +10,7 @@ const COLORS = ["80528e","cf5742","83b94c","92dbfc","c63b46","c083da","eab855","
 const GRID = [0,7,3,1,8,4,2,6,5]
 @export var standalone = false
 @export var terrain_material: Material
+var surfaces
 var loaded = {}
 var links = {}
 var exposure = 0.0
@@ -52,6 +53,7 @@ func stream(p):
 			tile.position = center(id)
 			tile.terrain = terrain_material
 			tile.pavilion = pavilion
+			tile.surfaces = surfaces
 			add_child(tile)
 			loaded[id] = tile
 			tile.build(id,COLORS[id],BOSSES[id])

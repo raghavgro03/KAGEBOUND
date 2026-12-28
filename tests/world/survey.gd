@@ -32,7 +32,7 @@ func run():
 		while tile.is_baking():
 			await physics_frame
 		if capture:
-			for i in 12:
+			for i in 2:
 				await process_frame
 			var views = [[Vector3(0,1.7,8),Vector3(0,2,-10)]]
 			if id == 0:

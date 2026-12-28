@@ -1,5 +1,7 @@
 extends NavigationRegion3D
 
+var scenery = preload("res://world/scenery.gd").new()
+var surfaces
 var points = []
 var palette = {}
 var terrain: Material
@@ -12,6 +14,8 @@ func material(hex):
 		var m = StandardMaterial3D.new()
 		m.albedo_color = Color(hex)
 		m.roughness = 0.88
+		if hex in ["617050","947355","788054","468a99"]:
+			scenery.weather(m)
 		palette[hex] = m
 	return palette[hex]
 
@@ -62,47 +66,60 @@ func marker(kind, title, p):
 	return point
 
 func gate(z):
+	scenery.put("Torii",Vector3(0,0,z))
 	for x in [-3,3]:
-		block(Vector3(x,2.6,z),Vector3(.46,5.2,.46),"b83223",true,.45)
-		block(Vector3(x,.45,z),Vector3(.65,.9,.65),"333043")
-	for y in [4,5]:
-		block(Vector3(0,y,z),Vector3(y*1.8,.32,.45),"c13b21")
-	block(Vector3(0,5.3,z),Vector3(9.6,.34,.72),"282438")
-	block(Vector3(0,4.5,z),Vector3(.8,1,.5),"dfab53")
+		solid(Vector3(x,2.6,z),Vector3(.46,5.2,.46))
 
 func house(x,z,angle=0.0,height=0):
-	var model = pavilion.duplicate()
-	add_child(model)
-	model.position = Vector3(x,height,z)
-	model.rotation.y = angle
+	scenery.home(Vector3(x,height,z),angle)
 	solid(Vector3(x,height+1.5,z),Vector3(5,3,6) if angle else Vector3(6,3,5))
 
-func tree(x,z,tint):
+func tree(x,z,_tint):
 	var h = rng.randf_range(4,8)
-	block(Vector3(x,h/2,z),Vector3(.8,h,.8),"483140",true,.29)
-	for offset in [Vector3(-1,0,0),Vector3(1,.5,.5),Vector3(0,1.8,-.5)]:
-		block(Vector3(x,h,z)+offset,Vector3(4,2.4,4),tint,false,.21)
+	solid(Vector3(x,h/2,z),Vector3(.8,h,.8))
+	scenery.plant(Vector3(x,0,z),h)
 
 func build(id, tint, boss):
 	index = id
+	scenery.prepare()
+	scenery.surfaces = surfaces
+	scenery.hue = Color(tint)
+	add_child(scenery)
 	rng.seed = 721+id
 	for span in [[-31,18],[12,56]]:
 		var ground = block(Vector3(0,-1,span[0]),Vector3(80,2,span[1]),"617050",true)
 		if terrain:
 			ground.material_override = terrain
-	block(Vector3(0,-.65,-19),Vector3(80,.2,6),"468a99")
-	block(Vector3(0,.02,9),Vector3(5,.04,62),"bba084")
-	block(Vector3(0,.02,-31),Vector3(5,.04,18),"bba084")
-	block(Vector3(0,.025,0),Vector3(80,.05,5),"bba084")
-	block(Vector3(0,-.22,-19),Vector3(6,.5,6),"965235",true)
+	var river = block(Vector3(0,-.65,-19),Vector3(80,.2,6),"468a99")
+	river.material_override.roughness = .17
+	if surfaces and surfaces.water:
+		var plane = PlaneMesh.new()
+		plane.size = Vector2(80,6)
+		plane.subdivide_width = 120
+		plane.subdivide_depth = 12
+		river.mesh = plane
+		river.position.y = -.55
+		river.material_override = surfaces.water
+	block(Vector3(0,.02,12),Vector3(5,.04,56),"947355")
+	block(Vector3(0,.02,-31),Vector3(5,.04,18),"947355")
+	block(Vector3(0,.025,0),Vector3(80,.05,5),"947355")
+	scenery.put("Deck",Vector3(0,0,-19))
+	solid(Vector3(0,-.22,-19),Vector3(6,.5,6))
 	for x in [-3,3]:
-		block(Vector3(x,.55,-19),Vector3(.2,1.1,6),"bd3924",true)
-		for z in [-22,-19,-16]:
-			block(Vector3(x,.7,z),Vector3(.36,1.4,.36),"592734")
-	# Low banks stop the walker from falling into the water.
+		solid(Vector3(x,.55,-19),Vector3(.2,1.1,6))
 	for x in [-21.5,21.5]:
 		for z in [-22,-16]:
-			block(Vector3(x,.3,z),Vector3(37,.6,.45),"66716a",true)
+			solid(Vector3(x,.3,z),Vector3(37,.6,.45))
+			for j in 20:
+				scenery.put("Crag",Vector3(sign(x)*(4+j*1.84),-.13,z),Vector3(1.2,1.1,1),j*2.4)
+	for i in range(-38,40,4):
+		if abs(i+19)>4 and abs(i)>2:
+			scenery.put("Track",Vector3(0,.044,i),Vector3.ONE,0,scenery.hue)
+		scenery.put("Track",Vector3(i,.055,0),Vector3.ONE,PI/2,scenery.hue)
+		for side in [-1,1]:
+			if abs(i+19)>4 and abs(i)>3:
+				for j in 4:
+					scenery.put("Sedge",Vector3(side*(3.22+.4*sin(i+j)),0,i+j),Vector3.ONE,0,Color("697f49"))
 	gate(-11)
 	marker("shrine","Way shrine",Vector3(3,0,-11))
 	marker("boss",boss,Vector3(0,0,-31))
@@ -122,6 +139,7 @@ func build(id, tint, boss):
 	perimeter()
 	details(tint)
 	landmarks(tint)
+	scenery.flush()
 	navigation_mesh = NavigationMesh.new()
 	navigation_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	navigation_mesh.agent_radius = .5
@@ -137,8 +155,7 @@ func details(tint):
 			for z in [-6,5,13,21]:
 				tree(side*6,z,tint)
 			for z in range(-14,23,6):
-				block(Vector3(side*4,1,z),Vector3(.15,2,.15),"543443")
-				block(Vector3(side*4,2,z),Vector3(.63,.9,.63),"ff983e",false,.5)
+				scenery.put("Lamp",Vector3(side*4,0,z))
 	if index == 0:
 		forest_path()
 		gate(19)
@@ -148,8 +165,14 @@ func details(tint):
 		house(-15,11)
 		for i in 16:
 			block(Vector3(-10+i*.23,1+sin(i),6+i*.7),Vector3(.22,.32,.22),"92fbfc",false,.3)
-		block(Vector3(18,5,-24),Vector3(10,10,4),"4c4457",true,.36)
-		block(Vector3(18,4.6,-21.7),Vector3(6,10,1),"8cdae7",true)
+		solid(Vector3(18,5,-24),Vector3(10,10,4))
+		solid(Vector3(18,4.6,-21.7),Vector3(6,10,1))
+		scenery.put("Falls",Vector3(18,-.45,-21.35))
+		for j in 5:
+			scenery.put("Crag",Vector3(18,1+j*1.8,-24.5),Vector3(6.1,3.5,2.6),j*PI)
+		for x in [14,22]:
+			for j in 4:
+				scenery.put("Crag",Vector3(x,1+j*2,-22),Vector3(1.8,3,2.2),j)
 		for x in [13,21]:
 			block(Vector3(x,3,12),Vector3(4,6,16),"393043",true)
 		block(Vector3(17,6,12),Vector3(13,3,17),"4a4055",true)
@@ -159,23 +182,17 @@ func villager(role,title,x,z):
 	var point = marker("npc",title,Vector3(x,0,z))
 	point.set_meta("role",role)
 	point.set_meta("home",point.position)
-	var pawn = block(Vector3.ZERO,Vector3(.85,1.7,.85),"355277",false,.26)
-	pawn.reparent(point,false)
-	pawn.position.y = .85
-	var hat = block(Vector3.ZERO,Vector3(1.35,.48,1.35),"deaa58",false,.02)
-	hat.reparent(point,false)
-	hat.position.y = 1.85
+	# The character host attaches a model here. No placeholder body parts.
 
 func landmarks(tint):
 	for side in [-1,1]:
 		for z in [-33,32]:
 			var h = rng.randf_range(13,26)
-			block(Vector3(side*31,h/2,z),Vector3(17,h,16),"535364",true,.08)
-			block(Vector3(side*31,h*.94,z),Vector3(6,h*.26,6),"eee0ce",false,0)
+			solid(Vector3(side*31,h/2,z),Vector3(17,h,16))
+			scenery.put("Ridge",Vector3(side*31,0,z),Vector3(9,h,8),z)
 		# Stone lanterns mark the shrine road.
-		block(Vector3(side*3,.75,-9),Vector3(.45,1.5,.45),"404253",true)
-		block(Vector3(side*3,1.6,-9),Vector3(.7,.6,.7),"ffbf62")
-		block(Vector3(side*3,2.1,-9),Vector3(1.2,.4,1.2),"293043",false,.08)
+		solid(Vector3(side*3,.75,-9),Vector3(.45,1.5,.45))
+		scenery.put("Lamp",Vector3(side*3,0,-9))
 	var herb = marker("herb","Moon herbs",Vector3(9,0,2))
 	block(Vector3(9,.4,2),Vector3(.8,.8,.8),"81e692",false,.08).reparent(herb)
 	var chest = Vector3(17,0,17) if index==0 else Vector3(-9,0,-3)
@@ -198,8 +215,7 @@ func landmarks(tint):
 		for z in [-26,-31,-36]:
 			block(Vector3(x,3,z),Vector3(.85,6,.85),tint,true,.42)
 		block(Vector3(x,2,-31),Vector3(.5,4,8),"42324e",true)
-	for level in 3:
-		block(Vector3(0,6+level*.6,-31),Vector3(16-level*3,.62,14-level*3),"372c43")
+	scenery.put("Roof",Vector3(0,-.18,-31),Vector3(2.14,2,2.08))
 	block(Vector3(0,.05,-31),Vector3(6,.1,6),tint,false,.5)
 	match index:
 		1:
@@ -283,9 +299,8 @@ func foothills():
 		shape.backface_collision = true
 
 func forest_path():
-	for i in 13:
-		var p = Vector3(17+sin(i*.6)*.8,.04,2+i*1.2)
-		block(p,Vector3(2.8,.08,1.28),"877888",false,.48)
+	for i in 7:
+		scenery.put("Steps",Vector3(17+sin(i*1.2)*.8,.024,3+i*2.2))
 	for i in 8:
 		var x = 15+i*.55
 		block(Vector3(x,.15,-20.6+sin(i)),Vector3(.6,1,.7),"c3eeff",false,.18)
@@ -311,4 +326,4 @@ func perimeter():
 		solid(outward*40+Vector3.UP*2,axis+Vector3.UP*6+along.abs()*80)
 		for i in 17:
 			var h = rng.randf_range(6,19)
-			block(outward*43+along*(i-8)*5+Vector3.UP*(h*.5-1),Vector3(9,h,9),"575066",false,.13)
+			scenery.put("Ridge",outward*45+along*(i-8)*5,Vector3(5,h,5),i)
