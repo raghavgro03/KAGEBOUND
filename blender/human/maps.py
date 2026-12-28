@@ -11,6 +11,8 @@ ROOT = Path(__file__).parent
 base = "c28a6c d8bfa2 191a23 26395a c7b897 263142 c4934c 8198aa eaf4ff b04d2c 50332a 101622 e69d29 594035 383443 271c19".split()
 schemes = {
     "Ren": "26395a 263142 e69d29 383443",
+    "Ronin": "443631 332e29 786345 332921",
+    "Warden": "483b38 372832 c96032 30272b",
     "Sentry": "4b3531 31262a 953329 282125",
     "Aya": "206e72 23484d 8dd6ba 223c44",
     "Goro": "962d23 512028 cf4d21 412a28",
@@ -68,6 +70,8 @@ def paint(name):
         metallic=metallic,
         orm=np.stack((x * 0 + 255, rough, metallic), axis=2),
     ).items():
+        if key != "albedo" and (ROOT / "maps" / "shared" / (key + "1024.png")).exists():
+            continue
         im = Image.fromarray(np.clip(data, 0, 255).astype("uint8"))
         folder = ROOT / "maps" / (name if key == "albedo" else "shared")
         folder.mkdir(parents=True, exist_ok=True)

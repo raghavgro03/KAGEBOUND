@@ -1,3 +1,80 @@
+# Forest sword rig · Godot 4.8
+
+The optional human pipeline lives in `assets/characters/forest/`. The older Shrine assets and their `equip()` API remain available for existing scenes. Use the new API explicitly. The preview and its optional host load no saves, run no combat simulation and apply no damage.
+
+## First playable motion review
+
+Run `godot res://characters/forest/duel.tscn`. On the combined game, the scene uses the existing world manager in non-standalone mode and calls `center(0)` and `stream()` to stage the duel on the Forest of Lost Souls road. With no world manager it uses a neutral background. Camera, lights and fog exist only in the preview. The recorded take used the combined world from dev/testing at d9aaaf7be688eed99536b4311e06e64f1b2cfaa2.
+
+- The demo loops a timed guard, two exchanges, counter, overhead strike and recovery. Keys 1–7 jump to any beat.
+- T switches to an eight-second orbit. W, A, S and D select in-place footwork in this view. Space returns to Idle.
+- Brackets select the lead actor. L swaps its full and reduced assets. The opponent remains the masked Sentry.
+- Gallery and video files belong under characters/previews, excluded from runtime import.
+
+## Handoff
+
+```gdscript
+var actor = preload("res://animations/animation_manager.gd").new()
+
+func _ready():
+    add_child(actor)
+    if actor.equip_forest("Ren", false):
+        actor.cue.connect(_presentation)
+        actor.perform("Cut1", 0.8, 0.09)
+
+func _presentation(clip, event):
+    if event == "trail_open":
+        print(clip, actor.socket_world("Tip"))
+```
+
+The forest actor faces **negative Z**, with Y up, meters and a fixed Root. The host owns translation and yaw. Remove the legacy PI correction for this actor. For a direction vector use `look_at(position + direction)` in global coordinates, or yaw `atan2(-direction.x, -direction.z)`. The existing testing journey assumes positive Z for Shrine, so switching the loader alone would reverse facing. Use actor.rig for the current Skeleton3D and actor.player for the AnimationPlayer. Equipping invalidates both previous references. Missing assets return false. No automatic placeholder is loaded.
+
+`perform(id, seconds=0, blend=0.30)` uses a caller-supplied duration or the authored length. Trigger once per state transition. 0.30 seconds is the tested mid-action recovery blend. The demo uses 0.09 seconds between authored endpoints. Blends use playback time. Never drive damage, counters or invulnerability from these visual phases. The combat system owns authoritative timing. Call `perform` rather than the legacy `play` to use aliases, custom duration or blending.
+
+| Exact clip IDs | Authored seconds | Normalized visual cues |
+| --- | --- | --- |
+| Idle | 2.4 | loop |
+| Walk, Backstep, StrafeLeft, StrafeRight | 1 each | loop |
+| Cut1 | 0.8 | trail_open 0.25, trail_close 0.73 |
+| Cut2 | 0.8 | trail_open 0.20, trail_close 0.75 |
+| Cut3 | 1.1 | trail_open 0.31, trail_close 0.79 |
+| Parry | 0.6 | guard_raise 0.21 |
+| Dodge | 0.8 | in-place lateral evasion |
+| Hit | 0.7 | recoil |
+| Recovery | 0.7 | settle 0.88 |
+
+Aliases are Light → Cut1, Heavy → Cut3, PerfectParry → Parry, RollForward → Dodge, Stagger → Hit and Jog/Sprint → Walk. These aliases reuse the target motion. There are no dedicated running or rolling takes in this set. The authoring stride is 0.46 m per cycle. For a steady pace of v m/s pass 0.46/v seconds. For the first half of a cycle the right foot plants, then the left. Foot contact is validated on level ground at the authored speed. Fast traversal, slopes and interrupted locomotion need host foot IK. The presentation signal emits forward cue crossings and flushes the last interval on completion. Clear transient effects on interruption.
+
+## Rig and socket adapter
+
+The optional skeleton has 57 joints. Root parents Hips and Weapon. Hips drives Spine → Chest → Neck → Head → Hair. Chest also drives Silk and Shoulder.R/L → Arm.R/L → Elbow.R/L. Hips drives Leg.R/L → Knee.R/L → Foot.R/L → Toe.R/L. Each Hand has Finger1_1 through Finger5_3 with .R or .L suffix. Fingers 1 through 5 run thumb to little finger. Three phalange bones per digit have skin influences. The closed grip is maintained throughout this set.
+
+Weapon drives both Hand bones, Support and Tip to preserve a two-handed grip through interpolation. Use `socket_world("Weapon")` for the primary grip, `socket_world("Support")` for the second grip and `socket_world("Tip")` for the sharpened point. The blade's direction follows local -Z with a curved edge. Support is 123 mm behind the main grip. Hand origins are wrists. Wrist offsets in the corresponding grip frame are (±0.061, -0.067, 0) m. Avoid relying on the legacy parent chain or numerical indices. The mesh includes the weapon. There is no need to spawn blade.glb.
+
+## Production scope and sources
+
+The optional set is a shared katana exercise. Ren and Sentry are the lead pair. Aya, Goro, Sora, Yuki, Daichi, Hana, Akio, Kuroha, Suzu, Ibara, Kagami, Nuime, Sakuya, Rengan and Shion use the same 12 takes with costume variations. Lost ronin maps to Ronin and Gate warden to Warden. Boss designs here depict their human training form. Keep the existing Shrine path for special weapons, transformations, ultimates and other unavailable actions. The generator uses a licensed mesh, tailored panel surfaces, lacing, hand-shaped blade profiles and a tiled material atlas. Body islands use the supplied UVs. Panel UVs follow the cut pattern and overlap by material. Shared normal, roughness and metallic maps and costume albedos are available at 1024 and 512 px. Roughness and metalness are packed into G and B of ORM on export. Normal and ORM are linear. Import settings retain the embedded textures and 60 Hz baked motion. Keep the tracked .glb.import sidecars. Default optimization changes foot and wrist samples.
+
+Read `blender/human/PROVENANCE.md` for the CC0 topology source, rights, motion IDs and mocap replacement procedure. The source builder requires Blender 4.3.2. Map regeneration uses Python with NumPy and Pillow. Run from the project root. Use a disposable checkout and fresh XDG_DATA_HOME for engine tests.
+
+```sh
+python3 blender/human/maps.py Ren Sentry
+blender -b --python-exit-code 1 -P blender/human/forest.py -- Ren Sentry
+python3 blender/human/import_settings.py
+python3 tests/animations/forest/asset_check.py
+export XDG_DATA_HOME="$(mktemp -d)"
+godot --headless --import
+godot --headless -s tests/animations/forest/measure.gd
+godot --audio-driver Dummy -s tests/animations/forest/capture.gd
+godot --audio-driver Dummy --fixed-fps 24 --write-movie /tmp/duel.avi -s tests/animations/forest/movie.gd
+```
+
+The last two commands require a display. For a roster of stills run the same capture command with gallery.gd. In an isolated export of the combined game, run `godot --fixed-fps 60 --audio-driver Dummy -s tests/animations/forest/journey_probe.gd`. It enters the first encounter via the existing host, equips the new Ren for that test instance and maps a real light attack request to Cut1 using the host duration. Its screenshot is user://forest-probe.png. This probe depends on the dev/testing journey interface and leaves the normal host unchanged.
+
+Measure samples every clip at 30 and 60 FPS, evaluates a 48% interruption into Idle, measures planted ankle travel after host translation, evaluates the two wrist references, checks distal finger joint radius and validates Cut1 duration and cue order. These tests measure joint positions. They cannot prove skin-to-hilt contact, collision-free cloth, silhouette quality, visual realism or realtime throughput. The movie is a fixed-step engine recording.
+
+---
+
 # KAGEBOUND character preview
 
 This is a standalone art and animation prototype. The existing world still loads Wanderer. No world script, input map, autoload or damage code is required.

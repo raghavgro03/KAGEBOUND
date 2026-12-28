@@ -73,7 +73,7 @@ def build(name, low):
 
     height = [raw[i].z for i in ids("body")]
     factor = 1.8 / (max(height) - min(height))
-    broad = name in ("Daichi", "Goro", "Rengan", "Sentry")
+    broad = name in ("Daichi", "Goro", "Rengan", "Sentry", "Warden")
     slim = name in ("Aya", "Sora", "Hana", "Yuki", "Suzu", "Sakuya", "Kagami", "Nuime")
     for p in raw:
         p.z -= min(height)
@@ -453,7 +453,7 @@ def build(name, low):
             )
 
         panel("Head", 2, 4, 9, strand)
-    if name in ["Sentry", "Kuroha", "Nuime", "Rengan", "Shion"]:
+    if name in ["Warden", "Sentry", "Kuroha", "Nuime", "Rengan", "Shion"]:
 
         def mask(u, v):
             a = (u - 0.5) * 2.92
@@ -508,6 +508,142 @@ def build(name, low):
                 + 0.087 * (v - 0.5) * (1 - 0.57 * u),
             ),
         )
+    # Personal heraldry for the shared sword drill.
+    if name in ("Sora", "Ronin", "Kuroha"):
+
+        def reed(u, v):
+            a = 2 * pi * u
+            radius = 0.015 + v * (0.29 if name == "Ronin" else 0.225)
+            return (
+                radius * sin(a),
+                0.036 + radius * cos(a),
+                1.91 - 0.179 * v + 0.014 * cos(3 * a) * v,
+            )
+
+        panel("Head", 10 if name == "Ronin" else 3, 64, 8, reed)
+        panel("Head", 6, 64, 2, lambda u, v: reed(u, 0.965 + 0.036 * v))
+        for j in range(16):
+            panel(
+                "Head",
+                4,
+                2,
+                7,
+                lambda u, v: V(reed((j + 0.02 * u) / 16, v)) + Z * 0.001,
+            )
+    if name in ("Hana", "Aya", "Suzu", "Sakuya"):
+        for s in [-1, 1]:
+            for j in range(7):
+
+                def petal(u, v):
+                    a = j * 2 * pi / 7 + (u - 0.5) * sin(pi * v) * 1.16
+                    r = 0.009 + 0.052 * v
+                    return (
+                        0.099 * s + r * cos(a),
+                        0.115 + 0.014 * sin(v * pi) + 0.013 * u,
+                        1.735 + r * sin(a),
+                    )
+
+                panel("Head", 12 if j % 2 else 4, 5, 8, petal)
+            for j in range(4):
+                ribbon(
+                    "Hair",
+                    6,
+                    lambda t: (
+                        s * (0.103 + j * 0.009 + 0.016 * sin(5 * t)),
+                        0.078,
+                        1.72 - t * (0.15 + 0.028 * j),
+                    ),
+                    0.004,
+                    (0, 1, 0),
+                )
+    if name in ("Warden", "Goro", "Akio", "Shion", "Rengan"):
+        for s in [-1, 1]:
+            for j in range(3 if name in ("Akio", "Shion") else 1):
+
+                def horn(u, v):
+                    return (
+                        s
+                        * (
+                            0.069
+                            + 0.149 * v
+                            + 0.051 * j * v
+                            + 0.026 * (2 * u - 1) * (1 - v)
+                        ),
+                        0.08 + 0.071 * sin(pi * v),
+                        1.733 + (0.188 - j * 0.049) * v * v + 0.041 * u * (1 - v),
+                    )
+
+                panel("Head", 6 if name != "Shion" else 12, 6, 9, horn)
+        panel(
+            "Head",
+            5,
+            42,
+            6,
+            lambda u, v: (
+                0.12 * sin(6.283 * u),
+                0.059 + 0.132 * cos(6.283 * u),
+                1.7 + 0.079 * v + 0.013 * cos(12.566 * u),
+            ),
+        )
+    if name in ("Daichi", "Warden", "Rengan", "Goro"):
+        for s, d, _ in sides:
+            for j in range(6):
+
+                def skirt(u, v):
+                    a = u * 1.64 + 0.12
+                    r = 0.24 + 0.016 * j - 0.01 * v
+                    return (
+                        s * r * sin(a),
+                        0.016 + 0.81 * r * cos(a),
+                        0.965 - 0.046 * j + 0.059 * v + 0.023 * cos(2 * a),
+                    )
+
+                panel("Leg" + d, 5 if j % 2 else 3, 14, 4, skirt)
+                panel("Leg" + d, 6, 14, 1, lambda u, v: skirt(u, 0.084 * v))
+    if name in ("Aya", "Hana", "Yuki", "Nuime", "Suzu", "Sakuya", "Shion", "Ibara"):
+        for s, d, _ in sides:
+
+            def coat_tail(u, v):
+                a = u * 2.32 + 0.92
+                r = 0.2 + v * (0.163 + 0.03 * cos(12 * a))
+                return (
+                    s * r * sin(a),
+                    0.026 + r * cos(a) - 0.072 * v,
+                    1.05 - v * (0.78 + 0.092 * cos(5 * a)),
+                )
+
+            panel("Leg" + d, 3, 40, 16, coat_tail)
+            panel("Leg" + d, 12, 40, 3, lambda u, v: coat_tail(u, 0.951 + 0.046 * v))
+    if name in ("Yuki", "Kagami", "Kuroha", "Sakuya", "Nuime", "Ibara", "Shion"):
+        for s in [-1, 1]:
+            for j in range(11):
+
+                def plume(u, v):
+                    a = 0.33 + 1.91 * j / 10
+                    l = 0.24 + 0.29 * sin(a * 2 + 0.2) ** 2
+                    if name == "Yuki":
+                        l *= 0.53
+                    radius = 0.063 * sin(pi * v) * (u - 0.5)
+                    x = 0.115 + v * l * sin(a) + radius * cos(a)
+                    z = 1.335 + v * l * cos(a) - radius * sin(a)
+                    if name == "Ibara":
+                        x += 0.059 * sin(11 * v + j)
+                    if name == "Nuime":
+                        z -= v * v * 0.37
+                    if name == "Shion":
+                        z += 0.24 * v
+                    return (s * x, -0.082 - 0.194 * v - 0.03 * sin(pi * u), z)
+
+                panel(
+                    "Chest", 12 if (j % 3 == 0 or name == "Kagami") else 3, 4, 14, plume
+                )
+                panel(
+                    "Chest",
+                    6,
+                    2,
+                    12,
+                    lambda u, v: V(plume(0.46 + 0.07 * u, v)) - V((0, 0.002, 0)),
+                )
     # Grip origin, tang, paired bevels, hamon and cutting edge.
     grip = points["Weapon"]
 

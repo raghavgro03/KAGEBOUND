@@ -77,7 +77,7 @@ const FOREST_EVENTS = {
 var forest := false
 
 func equip_forest(character: String, low := false) -> bool:
-	if character not in ROSTER and character != "Sentry":
+	if character not in ROSTER and character not in ["Sentry","Ronin","Warden"]:
 		return false
 	var path := "res://assets/characters/forest/%s%s.glb" % [character, "_low" if low else ""]
 	if not ResourceLoader.exists(path):

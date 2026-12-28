@@ -15,6 +15,10 @@ var turn := false
 var angle := 0.0
 var focus_point := Vector3.ZERO
 var caption := Label.new()
+var models := Actor.ROSTER + ["Sentry", "Ronin", "Warden"]
+var chosen := 0
+var low := false
+var preview_clip := "Idle"
 
 func _ready():
 	var path := "res://world/world_manager.gd"
@@ -66,7 +70,7 @@ func start(index: int):
 	var pair: Array = SEQUENCE[phase]
 	lead.perform(pair[0],pair[2],.09)
 	opponent.perform(pair[1],pair[2],.09)
-	caption.text = "KAGEBOUND     /     REN   ·   %s        vs        SENTRY   ·   %s      |      T   Turntable     1–7   Sequence" % [pair[0],pair[1]]
+	caption.text = "KAGEBOUND     /     %s   ·   %s        vs        SENTRY   ·   %s      |      T   Turntable     1–7   Sequence" % [models[chosen].to_upper(),pair[0],pair[1]]
 
 func frame_camera():
 	var pivot := focus_point + Vector3.UP*.94
@@ -81,11 +85,26 @@ func toggle_turn():
 	turn = not turn
 	opponent.visible = not turn
 	if turn:
-		lead.perform("Idle")
-		caption.text = "KAGEBOUND     /     REN      |      T   Duel"
+		preview("Idle")
 	else:
 		start(0)
 	frame_camera()
+
+func preview(key: String):
+	preview_clip = key
+	lead.perform(key)
+	caption.text = "%s   /   %s   ·   %s     |     [ ]   Character     L   LOD     WASD   Footwork     T   Duel" % [models[chosen], key, "512" if low else "1024"]
+
+func change_actor(index: int, reduced: bool):
+	var next := wrapi(index,0,models.size())
+	if not lead.equip_forest(models[next],reduced):
+		return
+	chosen = next
+	low = reduced
+	if turn:
+		preview(preview_clip)
+	else:
+		start(0)
 
 func _process(delta):
 	if turn:
@@ -98,7 +117,15 @@ func _process(delta):
 
 func _unhandled_key_input(event):
 	if event.pressed and not event.echo:
-		if event.keycode == KEY_T:
+		if event.keycode == KEY_BRACKETLEFT:
+			change_actor(chosen-1,low)
+		elif event.keycode == KEY_BRACKETRIGHT:
+			change_actor(chosen+1,low)
+		elif event.keycode == KEY_L:
+			change_actor(chosen,not low)
+		elif turn and event.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_SPACE]:
+			preview({KEY_W:"Walk",KEY_A:"StrafeLeft",KEY_S:"Backstep",KEY_D:"StrafeRight",KEY_SPACE:"Idle"}[event.keycode])
+		elif event.keycode == KEY_T:
 			toggle_turn()
 		elif event.keycode>=KEY_1 and event.keycode<=KEY_7:
 			if turn:
