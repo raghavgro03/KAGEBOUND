@@ -31,6 +31,8 @@ func bind(camera: Camera3D, key: DirectionalLight3D) -> void:
 
 func set_quality(level: int) -> void:
 	quality = clampi(level, 0, 3) as Quality
+	for patch in patches:
+		patch.configure(quality)
 	if not is_instance_valid(sun):
 		return
 	sun.shadow_enabled = quality > 0
@@ -52,6 +54,9 @@ func _process(delta: float) -> void:
 	if day_seconds > 0:
 		hour = fposmod(hour + delta * 24 / day_seconds, 24)
 	weather = move_toward(weather, target_weather, delta * 0.2)
+	surfaces.terrain.set_shader_parameter("wetness", weather)
+	for mat in [surfaces.water, surfaces.foliage]:
+		mat.set_shader_parameter("wind", 0.75 + weather * 1.15)
 	var angle := (hour - 6) * PI / 12
 	var day := smoothstep(-0.14, 0.75, sin(angle))
 	var direction := Vector3(-0.32, sin(angle), -cos(angle)).normalized()
@@ -66,3 +71,18 @@ func _process(delta: float) -> void:
 	clouds.set_shader_parameter("storm", weather)
 	clouds.set_shader_parameter("sun_dir", direction)
 	clouds.set_shader_parameter("drift", elapsed * 0.022)
+
+var patches: Array[MultiMeshInstance3D] = []
+var surfaces := {
+	"terrain": preload("res://assets/graphics/terrain.tres").duplicate(),
+	"water": preload("res://assets/graphics/water.tres").duplicate(),
+	"foliage": preload("res://assets/graphics/foliage.tres").duplicate()
+}
+
+func grass_patch(points: Array[Transform3D]) -> MultiMeshInstance3D:
+	var patch := preload("res://graphics/grass.gd").new()
+	patch.plant(points, surfaces.foliage)
+	patch.configure(quality)
+	patch.tree_exiting.connect(func(): patches.erase(patch), CONNECT_ONE_SHOT)
+	patches.append(patch)
+	return patch
