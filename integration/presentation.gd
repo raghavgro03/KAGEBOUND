@@ -1,0 +1,72 @@
+extends Node
+
+const Actor = preload("res://animations/animation_manager.gd")
+var gfx = preload("res://graphics/graphics_manager.gd").new()
+
+func bind(game):
+	add_child(gfx)
+	gfx.bind(game.cam,game.sun)
+	gfx.hour = 7.75
+	gfx.day_seconds = 0
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 512
+	for region in game.land.get_children():
+		var points:Array[Transform3D] = []
+		for i in 450:
+			var x = rng.randf_range(4.64,6.2)*(1 if i%2 else -1)
+			var origin = Vector3(x,0,rng.randf_range(-30.88,10.88))
+			points.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU),origin))
+		var grass = gfx.grass_patch(points)
+		grass.visibility_range_end = 66
+		region.add_child(grass)
+
+static func costume(root,character,low=true):
+	var actor = root.get_node_or_null("Costume")
+	if not actor:
+		actor = Actor.new()
+		actor.name = "Costume"
+		root.add_child(actor)
+		actor.rotation.y = PI
+	if not actor.equip(character,low):
+		push_error("Missing imported model: "+character)
+	return actor
+
+static func dress_npcs(tile):
+	var roles = {"elder":"Daichi","smith":"Goro","merchant":"Aya","healer":"Hana","scout":"Sora"}
+	for point in tile.points:
+		if not point.has_meta("role"):
+			continue
+		for node in point.get_children():
+			if node is MeshInstance3D:
+				node.hide()
+		var actor = costume(point,roles[point.get_meta("role")])
+		actor.rotation.y = -sign(point.position.x)*PI/2
+
+func action(body,clip):
+	var actor = body.get_node_or_null("Costume")
+	if actor:
+		actor.play(clip)
+
+func gait(body,walking,running=false):
+	var actor = body.get_node_or_null("Costume")
+	if not actor:
+		return
+	var player = actor.player
+	var next = ("Sprint" if running else "Jog") if walking else "Idle"
+	if player.is_playing() and (player.current_animation==next or player.current_animation not in actor.LOOPS):
+		return
+	player.play(next,.16)
+
+func update(game):
+	var hero = game.hero
+	gait(hero,game.move_dir().length_squared()>.01,Input.is_key_pressed(KEY_SHIFT))
+	for foe in game.foes:
+		var body = foe.p
+		var distance = body.position.distance_to(hero.position)
+		var active = game.foes.size()==1 if foe.boss else distance<10
+		if foe.wind>0 and not body.has_meta("winding"):
+			body.set_meta("winding",true)
+			action(body,"Heavy")
+		elif foe.wind<=0 and body.has_meta("winding"):
+			body.remove_meta("winding")
+		gait(body,active and distance>1.7 and foe.wind<=0)

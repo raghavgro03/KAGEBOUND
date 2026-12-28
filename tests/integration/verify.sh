@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+export XDG_DATA_HOME="$(mktemp -d)"
+trap 'rm -rf -- "$XDG_DATA_HOME"' EXIT
+run_case() {
+    local match="$1"
+    shift
+    timeout 120 godot --headless --fixed-fps 60 "$@" 2>&1 | tee "$XDG_DATA_HOME/log"
+    if grep -q 'ERROR:' "$XDG_DATA_HOME/log"; then exit 1; fi
+    grep -q "$match" "$XDG_DATA_HOME/log"
+}
+run_case "CAMERA PASS" -s tests/integration/camera.gd
+run_case "TITLE / RELOAD / JOURNEY PASS" -s tests/integration/routes.gd
+run_case "JOURNEY INTEGRATION PASS" -- --journey-test

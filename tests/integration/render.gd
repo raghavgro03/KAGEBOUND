@@ -33,6 +33,8 @@ func run():
 	root.add_child(j)
 	current_scene = j
 	j.set_physics_process(false)
+	for i in 3: await physics_frame
+	j.orbit()
 	j.journey.save_new()
 	for i in 5:
 		await RenderingServer.frame_post_draw

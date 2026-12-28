@@ -54,9 +54,12 @@ func _ready():
 	if testing or capturing:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		call_deferred("verify")
-	orbit()
+	# Defer the first sweep until the streamed colliders have synchronized.
+	camera.global_position = player.global_position + Vector3(.5,2.15,3)
+	camera.look_at(player.global_position + Vector3(.4,1,-.65))
 
 func dress_region(id,tile):
+	preload("res://integration/presentation.gd").dress_npcs(tile)
 	for node in tile.get_children():
 		if node is MeshInstance3D and node.material_override==tile.palette.get("468a99"):
 			var plane=PlaneMesh.new()
@@ -166,6 +169,8 @@ func start_duel(id,location):
 	player.rotation.y=0
 	champion.rotation.y=PI
 	yaw=0
+	for point in loaded[id].points:
+		if point.get_meta("kind")=="boss": point.hide()
 	fight=Combat.new()
 	add_child(fight)
 	fight.set_physics_process(false)
@@ -226,6 +231,8 @@ func effect(actor,event):
 	elif event in ["light","heavy"]: play_sound(0)
 
 func end_duel(won):
+	for point in loaded[journey.data.stage].points:
+		if point.get_meta("kind")=="boss": point.show()
 	if won:
 		journey.data.hp=maxi(1,ceili(hero.hp))
 		notify(journey.act("boss",journey.data.stage))

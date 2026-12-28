@@ -6,6 +6,8 @@ var foes=[]
 var yaw=0.0
 var pitch=.21
 var distance=3.0
+const Presentation=preload("res://integration/presentation.gd")
+var visuals
 var shoulder=preload("res://integration/shoulder.gd").new()
 var capture_grace=0
 var pace=5.0
@@ -74,8 +76,7 @@ func equip(i):
    color.albedo_color=Color(palette[mat.resource_name])
    body.set_surface_override_material(k,color)
  hero.scale=Vector3(1.22,1.07,1.14) if i in [2,5] else Vector3.ONE
- hero.get_node("mane").visible=i in [1,4,6,7]
- hero.get_node("crown").visible=i in [2,5,7]
+ Presentation.costume(hero,ROSTER[i],lightweight)
  hud.text=ROSTER[i]+"   /   "+ARTS[i]
 func cast():
  var tint=AURA[chosen]
@@ -160,9 +161,7 @@ func build():
   batch(root)
  resident=pivot(self,Vector3(-3,0,6))
  contact_shadow(resident)
- part(resident,Vector3(0,.75,0),Vector3(.82,1.57,.65),"783e38",true)
- part(resident,Vector3(0,1.66,0),Vector3(.49,.55,.49),"da996c",true)
- part(resident,Vector3(0,1.92,0),Vector3(1.22,.32,1.22),"d9ac58",true)
+ Presentation.costume(resident,"Daichi").rotation.y=PI/2
  token=pivot(self,Vector3(3,1,-14))
  part(token,Vector3.ZERO,Vector3(.48,.48,.48),"ffcc69").rotation.z=.78
  for n in 4: sounds.append(make_sound(n))
@@ -264,61 +263,18 @@ func contact_shadow(actor):
 
 func fighter(pos,enemy):
  var p=pivot(self,pos)
- var cloth=paints[stage] if enemy else "20284a"
- var skin="302533" if enemy else "e4ab82"
- var trim="ff4961" if enemy else "efa539"
+ # Preserve the pose socket contract used by the road prototype and its tests.
  if not enemy:
   var model=GLTFDocument.new()
   var source=GLTFState.new()
   if model.append_from_file("res://wanderer.glb",source)==OK:
-   p.add_child(model.generate_scene(source))
-   rig=p.find_children("*","Skeleton3D",true,false)[0]
-   body=p.find_children("*","MeshInstance3D",true,false)[0]
-   var mane=pivot(p,Vector3.ZERO)
-   mane.name="mane"
-   var crown=pivot(p,Vector3.ZERO)
-   crown.name="crown"
-   for side in [-1,1]:
-    part(mane,Vector3(side*.14,1.56,.265),Vector3(.18,1.1,.21),"261c34",true).rotation.x=-.24
-    part(crown,Vector3(side*.2,2,0),Vector3(.055,.43,.06),"ffcc69").rotation.z=-side*.8
- else:
-  part(p,Vector3(0,1.15,0),Vector3(.69,.86,.52),cloth,true)
-  part(p,Vector3(0,1.76,0),Vector3(.51,.61,.52),skin,true)
-  for k in 4:
-   part(p,Vector3(0,.85+k*.13,0),Vector3(.81-k*.04,.1,.56),"241b35")
- for s in [-1,1]:
-  if enemy: part(p,Vector3(s*.11,1.77,-.22),Vector3(.09,.04,.06),trim)
-  var leg=pivot(p,Vector3(s*.18,.85,0))
-  leg.name="left" if s<0 else "right"
-  if enemy: part(leg,Vector3(0,-.3,0),Vector3(.31,.63,.39),cloth)
-  if enemy: part(leg,Vector3(0,-.7,-.05),Vector3(.24,.29,.39),"221a28")
-  if enemy:
-   part(p,Vector3(s*.53,1.48,.35),Vector3(.42,1.53,.23),"211b31").rotation.z=-s*.65
- var arm=pivot(p,Vector3(.36,1.4,0))
- arm.name="arm"
- if enemy: part(p,Vector3(-.41,1.21,0),Vector3(.23,.63,.32),cloth)
- if enemy: part(arm,Vector3(.16,-.19,-.2),Vector3(.28,.31,.72),cloth).rotation.x=-.5
- var mount=arm
- if not enemy:
-  mount=BoneAttachment3D.new()
-  rig.add_child(mount)
-  mount.bone_name="RightCuff"
- var blade=pivot(mount,Vector3(.2,-.29,-.52) if enemy else Vector3(0,.446,0))
- blade.rotation.z=-1.24
- var doc=GLTFDocument.new()
- var data=GLTFState.new()
- if not enemy and FileAccess.file_exists("res://blade.glb") and doc.append_from_file("res://blade.glb",data)==OK:
-  blade.add_child(doc.generate_scene(data))
-  for mesh in blade.find_children("*","MeshInstance3D",true,false):
-   for surface in mesh.mesh.get_surface_count():
-    var metal=mesh.mesh.surface_get_material(surface).duplicate()
-    metal.albedo_color=Color({"Indigo":"172141","Gilt":"edb253","Stormsteel":"99e7ff"}.get(metal.resource_name,"cccccc"))
-    metal.metallic=.48
-    metal.roughness=.25
-    mesh.set_surface_override_material(surface,metal)
- else:
-  part(blade,Vector3(0,.74,0),Vector3(.064,1.52,.048),"ff4961" if enemy else "65edff")
-  part(blade,Vector3(0,.14,0),Vector3(.27,.06,.18),"e0af51")
+   var sockets=model.generate_scene(source)
+   p.add_child(sockets)
+   sockets.hide()
+   rig=sockets.find_children("*","Skeleton3D",true,false)[0]
+   body=sockets.find_children("*","MeshInstance3D",true,false)[0]
+ for socket in ["left","right","arm"]:
+  pivot(p,Vector3.ZERO).name=socket
  contact_shadow(p)
  return p
 func rect(x,y,w,h,color):
@@ -352,6 +308,9 @@ func _ready():
  if not testing and FileAccess.file_exists(file): stage=clampi(FileAccess.get_file_as_string(file).to_int(),0,7)
  if "--road" in args or auto_run: stage=0
  build()
+ visuals=Presentation.new()
+ add_child(visuals)
+ visuals.bind(self)
  hero=fighter(Vector3(0,0,7),false)
  frontier=stage
  enter_region(stage)
@@ -412,6 +371,7 @@ func _ready():
   else: call_deferred("run_checks")
 func enter_region(index):
  stage=index
+ visuals.gfx.set_weather(.76 if stage in [1,2,7] else 0)
  land.position.z=41.76*stage
  cam.environment.fog_light_color=Color("e9c3cb").lerp(Color(paints[stage]),.54)
  sun.light_energy=.85 if stage in [0,3,6] else .56
@@ -424,21 +384,7 @@ func enter_region(index):
   var p=fighter([Vector3(-1,0,0),Vector3(2,0,-10),Vector3(0,0,-22)][i],true)
   if i==2:
    p.scale*=1.34
-   for side in [-1,1]:
-    match stage:
-     0,5:
-      for k in 5:
-       part(p,Vector3(side*(.82+k*.13),1.25+k*.11,.28),Vector3(.32,1.44,.14),paints[stage],true).rotation.z=-side*(.54+k*.17)
-     1:
-      part(p,Vector3(side*.58,1.2,0),Vector3(.42,.46,.42),"ffcc69",true)
-     2,7:
-      part(p,Vector3(side*.22,2.13,0),Vector3(.12,.7,.13),"27243a").rotation.z=-side*.45
-     3,6:
-      for k in 4:
-       part(p,Vector3(side*(1+.3*sin(k)),.5+k*.6,0),Vector3(.26,.42,.26),paints[stage]).rotation.z=.72
-     4:
-      for k in 3:
-       part(p,Vector3(side*.85,.75+k*.55,.32),Vector3(1.5,.09,.12),"bc3348").rotation.z=side*(k-1)*.66
+  Presentation.costume(p,names_list[stage] if i==2 else ["Goro","Akio"][i],lightweight)
   foes.append({"p":p,"hp":240+stage*20 if i==2 else 60,"wait":.6,"wind":0.0,"boss":i==2,"phase":false})
 
 func travel(direction):
@@ -484,6 +430,7 @@ func cue(n):
 
 func quality(low):
  lightweight=low
+ visuals.gfx.set_quality(0 if low else 2)
  sun.shadow_enabled=not low
  get_viewport().scaling_3d_scale=.72 if low else 1.0
  get_tree().set_meta("low",low)
@@ -528,6 +475,7 @@ func cancel_warning(p):
   markers[p].queue_free()
   markers.erase(p)
 func strike(dmg,reach):
+ visuals.action(hero,"Light" if combo%3!=2 else "Heavy")
  swing=.34
  combo+=1
  effect(hero.position+Vector3.UP*.7,reach,AURA[chosen])
@@ -651,12 +599,14 @@ func _input(ev):
    KEY_E: errand()
    KEY_F:
     if charge<=0:
+     visuals.action(hero,"Block")
      guard=.36
      charge=.85
    KEY_SPACE:
     if spirit>=18:
      spirit-=18
      cue(0)
+     visuals.action(hero,"RollForward")
      roll=.24
      dash=move_dir()
      if dash==Vector3.ZERO: dash=Vector3.BACK.rotated(Vector3.UP,yaw)
@@ -664,9 +614,12 @@ func _input(ev):
     if spirit>=40:
      spirit-=40
      cast()
+     visuals.action(hero,"Cast")
+     visuals.gfx.burst(hero.position+Vector3.UP,chosen)
    KEY_R:
     if ult>=100:
      strike(115,9)
+     visuals.action(hero,ROSTER[chosen]+"Ultimate")
      ult=0
      hp=mini(100,hp+14)
 func move_dir():
@@ -763,9 +716,8 @@ func _physics_process(dt):
     if d>.1: p.look_at(hero.position)
     cinematic=1.4
     cue(1)
-    for k in 12:
-     var angle=TAU*k/12
-     part(p,Vector3(sin(angle)*1.22,1.55+cos(angle)*1.22,.46),Vector3(.13,.46,.12),paints[stage]).rotation.z=-angle
+    visuals.action(p,"Transform")
+    visuals.gfx.transform_boss(p.position,Color(paints[stage]))
     return
     effect(p.position,4,"ff4961")
   if e.get("freeze",0)>0:
@@ -789,6 +741,7 @@ func _physics_process(dt):
     e.wait=.7-stage*.045
     if d<reach and roll<=0 and ward<=0:
      if guard>0:
+      visuals.action(hero,"PerfectParry")
       shoulder.impact(.75)
       cue(2)
       e.wait=2
@@ -796,6 +749,7 @@ func _physics_process(dt):
       effect(hero.position,2,"ffcc69")
      else:
       cue(1)
+      visuals.action(hero,"Stagger")
       shoulder.impact()
       hp=maxi(0,hp-(24 if e.boss else 14))
       if hp==0: state="lost"
@@ -804,6 +758,7 @@ func _physics_process(dt):
   elif e.wait<=0:
    e.wind=.48 if e.phase else .75
    markers[p]=effect(p.position,reach,"ff4961",e.wind)
+ visuals.update(self)
  var values=[hp,int(spirit),ult]
  for i in 3:
   bars[i].size.x=values[i]*1.92
