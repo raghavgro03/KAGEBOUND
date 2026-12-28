@@ -200,6 +200,7 @@ func resolve(a,b):
 		if b.parry > 0:
 			b.counter = 0.8
 			stagger(a,0.75)
+			event.position = b.body.to_global(Vector3(0.52,1.47,-1.04))
 			event.outcome = "parry"
 			event.intensity = 0.85
 			contact_confirmed.emit(event)

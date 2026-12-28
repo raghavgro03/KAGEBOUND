@@ -4,10 +4,12 @@ const Manager = preload("res://combat/combat_manager.gd")
 var manager
 var hero
 var boss
-var encounter := 7
+var encounter := 0
+var feedback
+var quiet := false
 var selected := 0
 var yaw := 0.0
-var pitch := 0.42
+var pitch := 0.29
 var camera := Camera3D.new()
 var hud := Label.new()
 var form := ""
@@ -15,38 +17,66 @@ var result := ""
 var lines := ImmediateMesh.new()
 var ink := StandardMaterial3D.new()
 
-func mesh(parent, shape, color, offset):
-	var piece = MeshInstance3D.new()
-	piece.mesh = shape
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(color)
-	piece.material_override = mat
-	parent.add_child(piece)
-	piece.position = offset
-	return piece
+func asset(path):
+	var doc = GLTFDocument.new()
+	var data = GLTFState.new()
+	assert(FileAccess.file_exists(path))
+	var status = doc.append_from_file(path,data)
+	assert(status == OK)
+	return doc.generate_scene(data)
 
 func model(pos,color):
 	var body = Node3D.new()
 	manager.add_child(body)
 	body.position = pos
-	var capsule = CapsuleMesh.new()
-	capsule.radius = 0.38
-	capsule.height = 1.9
-	mesh(body,capsule,color,Vector3.UP*0.95)
-	var blade = BoxMesh.new()
-	blade.size = Vector3(0.06,0.13,1.6)
-	mesh(body,blade,"fff1bf",Vector3(0.28,1,-1))
+	var pivot = Node3D.new()
+	body.add_child(pivot)
+	var actor = asset("res://wanderer.glb")
+	pivot.add_child(actor)
+	for piece in actor.find_children("*","MeshInstance3D",true,false):
+		for i in piece.mesh.get_surface_count():
+			var mat = piece.mesh.surface_get_material(i)
+			if mat.resource_name in ["1a2542","121726","172141"]:
+				var tint = mat.duplicate()
+				tint.albedo_color = Color(color).darkened(0.58)
+				piece.set_surface_override_material(i,tint)
+	var blade = asset("res://blade.glb")
+	pivot.add_child(blade)
+	blade.position = Vector3(0.56,1.11,-0.52)
+	blade.rotation.x = -0.95
 	return body
+
+func forest():
+	# Borrow only the existing stage-zero scenery builder. Never start the campaign.
+	var source = preload("res://world.gd").new()
+	var landscape = Node3D.new()
+	add_child(landscape)
+	source.landscape(landscape,0)
+	source.batch(landscape)
+	source.cam.free()
+	source.ui.free()
+	source.free()
+	var sky = Environment.new()
+	sky.background_mode = Environment.BG_COLOR
+	sky.background_color = Color("fee4ca")
+	sky.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	sky.ambient_light_color = Color("b7c7e8")
+	sky.ambient_light_energy = 0.56
+	sky.fog_enabled = true
+	sky.fog_light_color = Color("efcfb6")
+	sky.fog_density = 0.018
+	camera.environment = sky
 
 func _ready():
 	add_child(camera)
 	var light = DirectionalLight3D.new()
 	add_child(light)
-	light.rotation_degrees = Vector3(-55,-30,0)
-	light.light_energy = 1.5
-	var ground = PlaneMesh.new()
-	ground.size = Vector2(200,200)
-	mesh(self,ground,"25334a",Vector3.ZERO)
+	light.rotation_degrees = Vector3(-32,135,0)
+	light.light_color = Color("ffdbad")
+	light.shadow_enabled = true
+	light.light_energy = 0.96
+	camera.fov = 53
+	forest()
 	var overlay = MeshInstance3D.new()
 	overlay.mesh = lines
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -56,7 +86,7 @@ func _ready():
 	hud.position = Vector2(24,18)
 	hud.add_theme_font_size_override("font_size",19)
 	hud.add_theme_constant_override("outline_size",5)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not has_meta("automated"): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	reset()
 
 func reset():
@@ -78,6 +108,13 @@ func reset():
 	else:
 		var id = Manager.Tactics.BOOK.keys()[encounter]
 		boss = manager.enemy(model(Vector3.FORWARD*2,"df4968"),id,[],1.0,240 + 20*encounter)
+	feedback = preload("res://combat/feedback.gd").new()
+	manager.add_child(feedback)
+	feedback.bind(manager)
+	feedback.reduced_motion = quiet
+	for a in manager.fighters:
+		var pivot = a.body.get_child(0)
+		feedback.register(a,pivot,null,pivot.get_child(1))
 	manager.switch_target(hero)
 
 func movement():
@@ -102,6 +139,9 @@ func _input(event):
 		KEY_R: manager.act(hero,"ultimate")
 		KEY_TAB: manager.switch_target(hero)
 		KEY_L: manager.switch_target(hero,0 if hero.target != null else 1)
+		KEY_M:
+			quiet = not quiet
+			feedback.reduced_motion = quiet
 		KEY_ENTER: reset()
 		KEY_B:
 			encounter = (encounter+1)%9
@@ -130,8 +170,8 @@ func _physics_process(dt):
 
 func _process(_dt):
 	var focus = hero.body.position + Vector3.UP
-	camera.position = focus + Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*6
-	camera.look_at(focus)
+	camera.position = focus + Vector3.RIGHT.rotated(Vector3.UP,yaw)*2.25 + Vector3(0,sin(pitch),cos(pitch)).rotated(Vector3.UP,yaw)*3.25
+	camera.look_at(focus + Vector3.FORWARD.rotated(Vector3.UP,yaw)*0.85)
 	lines.clear_surfaces()
 	lines.surface_begin(Mesh.PRIMITIVE_LINES,ink)
 	ring(hero.body.position,0.49,Color.CYAN)
@@ -156,7 +196,7 @@ func _process(_dt):
 	lines.surface_end()
 	var enemy = hero.target if hero.target != null else boss
 	var status = "Parry! C to counter" if hero.counter > 0 else ("Guard" if hero.guard else hero.move)
-	hud.text = "%s   HP %d   Stamina %d   Posture %d   Ultimate %d   %s\n" % [hero.id,hero.hp,hero.stamina,hero.posture,hero.charge,status]
+	hud.text = "FOREST OF LOST SOULS   /   %s   HP %d   Stamina %d   Posture %d   Ultimate %d   %s\n" % [hero.id,hero.hp,hero.stamina,hero.posture,hero.charge,status]
 	hud.text += "%s   %s   HP %d   %s\n" % [enemy.id,form,enemy.hp,warnings]
 	hud.text += "WASD move    Mouse L/R attack    F guard    C counter    Space dodge    Q skill    R ultimate\n"
-	hud.text += "L lock    Tab cycle    1–8 hero    B next encounter    Enter retry    Esc exit\n" + result
+	hud.text += "L lock    Tab cycle    1–8 hero    B next encounter    Enter retry    M motion    Esc exit\n" + result

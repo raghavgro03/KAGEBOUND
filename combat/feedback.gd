@@ -39,6 +39,7 @@ func _release(v):
 		v.anim.player.play()
 	v.clip = ""
 	v.action = ""
+	if is_instance_valid(v.blade): v.blade.transform = v.base
 	v.trail.clear()
 
 func unregister(actor):
@@ -73,6 +74,8 @@ func _impact(e):
 	for a in [e.attacker,e.target]:
 		if not views.has(a): continue
 		var v = views[a]
+		if a == e.attacker and v.action == a.move and v.action != "" and v.hold <= 0:
+			_sample(a,v)
 		v.hold = maxf(v.hold,lerpf(stop_min,stop_max,e.intensity))
 		var force = 1.0 if a == e.target else -0.24
 		if e.outcome == "parry": force = -1.25 if a == e.attacker else 0.22
@@ -102,8 +105,7 @@ func _sample(a,v):
 	if is_instance_valid(v.blade):
 		var arc = side * lerpf(-1.1,1.25,smoothstep(0,1,sweep))
 		v.blade.transform = v.base
-		v.blade.rotate_y(arc)
-		v.blade.rotate_x(-0.95 - 0.72*sweep)
+		v.blade.rotation = Vector3(-0.9 - 0.9*sweep,arc,0)
 	if reduced_motion or a.move in ["skill","ultimate"] or sweep <= 0 or sweep >= 1: return
 	var grip = a.body.global_position + Vector3.UP*1.15
 	var end = grip + a.forward().rotated(Vector3.UP,side*(sweep-0.5)*2.4)*1.7
@@ -143,14 +145,15 @@ func _process(dt):
 		v.pivot.position += impulse * 0.105
 		v.pivot.rotate_x(impulse.z*0.22)
 		v.pivot.rotate_z(-impulse.x*0.22)
-		for point in v.trail: point.life -= dt
+		if v.hold <= 0:
+			for point in v.trail: point.life -= dt
 		while not v.trail.is_empty() and v.trail[0].life <= 0: v.trail.pop_front()
 		for i in range(1,v.trail.size()):
 			var p = v.trail[i-1]
 			var q = v.trail[i]
 			var near_p = p.end.lerp(p.grip,p.life*3.5)
 			var near_q = q.end.lerp(q.grip,q.life*3.5)
-			var color = Color(0.48,0.83,1,q.life*6)
+			var color = Color(0.48,0.83,1,q.life*11)
 			for point in [p.end,q.end,near_q,p.end,near_q,near_p]:
 				vertices.append([point,color])
 	if reduced_motion: sparks.clear()
@@ -161,10 +164,12 @@ func _process(dt):
 			continue
 		s.v.y -= 16*dt
 		s.p += s.v*dt
-		var cross = s.v.cross(Vector3.UP).normalized()*0.014
+		var camera = get_viewport().get_camera_3d()
+		var axis = camera.global_basis.z if camera else Vector3.BACK
+		var cross = s.v.cross(axis).normalized()*0.023
 		vertices.append([s.p+cross,Color(1,0.87,0.42)])
 		vertices.append([s.p-cross,Color(1,0.7,0.2)])
-		vertices.append([s.p-s.v*0.036,Color(1,0.16,0,0.05)])
+		vertices.append([s.p-s.v*0.055,Color(1,0.16,0,0.05)])
 	geometry.clear_surfaces()
 	if vertices.is_empty(): return
 	geometry.surface_begin(Mesh.PRIMITIVE_TRIANGLES,ink)
