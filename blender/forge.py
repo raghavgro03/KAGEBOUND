@@ -236,6 +236,75 @@ def weapon(name,cord,tube,oval,g,k,c):
             a=i*pi/4
             oval(b,c,x+.065*sin(a),-.302,.87+.065*cos(a),.016,.017,.016)
 
+def transform(name,joint,cord,tube,oval,gold,coat,silk,gem):
+    b='Mantle'
+    def arc(x,y,z,r,c,w):
+        def pt(i):
+            a=i*pi/16
+            return (x+r*sin(a),y,z+r*cos(a))
+        for i in range(32):
+            cord(b,c,pt(i),pt(i+1),w)
+    def eye(x,y,z,r):
+        oval(b,gold,x,y,z,r,.025,r*.64)
+        oval(b,gem,x,y-.025,z,r*.73,.016,r*.5)
+        oval(b,'170d23',x,y-.041,z,r*.19,.009,r*.42)
+    if name in ('Shion','Rengan','Kagami'):
+        arc(0,.3,1.55,.44,gold,.016)
+        for i in range(12):
+            a=i*pi/6
+            x=.45*sin(a);z=1.55+.45*cos(a)
+            if name=='Kagami':
+                tube(b,gem,[(x,.23,z-.13,.002,.002),(x,.23,z,.074,.033),(x,.23,z+.13,.002,.002)],4)
+            elif name=='Rengan':
+                eye(x,.24,z,.081)
+            else:
+                cord(b,coat,(x,.29,z),(1.55*x,.28,1.55+.71*cos(a)),.061,.001)
+        if name=='Shion':
+            oval(b,'150b25',0,.26,1.95,.16,.07,.16)
+            arc(0,.2,1.95,.17,gem,.011)
+    for s in (-1,1):
+        if name=='Kuroha':
+            for i in range(15):
+                t=i/14
+                tube(b,coat if i%3 else silk,[(s*(.36+.44*t),.18,1.07+.94*t,.001,.002),(s*(.24+.31*t),.2,1.47+.31*t,.073,.042),(s*.12,.14,1.38,.034,.031)],8)
+        elif name=='Sakuya':
+            for j in [-1,1]:
+                for i in range(12):
+                    a=i*.15
+                    x=s*(.17+.43*sin(a))
+                    z=1.44+j*(.045+.46*cos(a))
+                    cord(b,silk,(s*.1,.17,1.42),(x,.19,z),.041,.025)
+                    oval(b,gem,x,.153,z,.021,.016,.022)
+                eye(s*.36,.12,1.43+j*.23,.085)
+        elif name=='Nuime':
+            for i in range(4):
+                a=(s*.12,.12,1.38)
+                m=(s*(.37+.095*i),.18,1.93-.29*i)
+                end=(m[0]+s*.15,.04,m[2]-.48)
+                cord(b,coat,a,m,.04,.031)
+                oval(b,gold,*m,.044,.044,.044)
+                cord(b,coat,m,end,.047,.002)
+                cord(b,gem,end,(s*.19,.03,1.1),.003)
+        elif name=='Ibara':
+            for j in range(5):
+                path=[]
+                for i in range(13):
+                    t=i/12
+                    x=s*(.12+.13*j*t+.074*sin(7*t+j))
+                    z=1.36+t*(.74-.35*j)
+                    path.append((x,.14,z,.046*(1-t)+.003,.04*(1-t)+.003))
+                    if i%2:cord(b,silk,(x,.14,z),(x+s*.088,.1,z+.11),.025,.001)
+                tube(b,coat,path)
+        elif name=='Suzu':
+            for i in range(5):
+                x=s*(.2+.09*i);z=1.14+.13*i
+                cord(b,silk,(s*.13,.11,1.5),(x,.12,z+.18),.012)
+                tube(b,gold,[(x,.12,z,.092,.092),(x,.12,z+.035,.073,.074),(x,.12,z+.135,.053,.053),(x,.12,z+.16,.009,.009)])
+                oval(b,gem,x,.12,z,.03,.03,.03)
+        elif name=='Shion':
+            for i in range(6):
+                tube(b,silk if i%2 else coat,[(s*(.13+.056*i+.08*sin(t*7+i)),.12,1.48-t,.044*t+.002,.025) for t in [k/16 for k in range(16,-1,-1)]])
+
 def animate(rig,name,boss):
     rig.animation_data_create()
     clips=dict(Idle=72,Walk=28,Jog=20,Sprint=16,Jump=24,Land=12,TurnLeft=18,TurnRight=18,
@@ -308,7 +377,14 @@ def animate(rig,name,boss):
                     rot('Arm.L',-98*pulse if clip!='Victory' else 0,0,-47*pulse)
                     rot('Weapon',-25+85*pulse)
                     if ultimate:lift=.06*idx*pulse
-                    if clip=='Transform':scales['Mantle']=(1+1.6*t,1+1.6*t,1+t)
+                    if clip=='Transform':
+                        phase=list(profiles).index(name)-8
+                        u=t*t*(3-2*t)
+                        scales['Mantle']=(1+1.56*u,1+.54*u,1+.45*u)
+                        rot('Mantle',pulse*(phase-4)*6,phase*wave*4,18*wave)
+                        rot('Arm.L',-52*pulse,0,-71*u)
+                        rot('Arm.R',-52*pulse,0,71*u)
+                        lift=.19*pulse
                 rot('Brow',0,0,13*f)
             for b in rig.pose.bones:
                 b.rotation_mode='XYZ'
@@ -333,7 +409,7 @@ def render(scene,name):
     bpy.ops.object.camera_add(location=(-2,-5,2.25))
     cam=scene.camera=bpy.context.object
     cam.rotation_euler=(Vector((0,0,1))-cam.location).to_track_quat('-Z','Y').to_euler()
-    cam.data.type='ORTHO';cam.data.ortho_scale=2.65
+    cam.data.type='ORTHO';cam.data.ortho_scale=3.25 if name in list(profiles)[8:] else 2.65
     os.makedirs('characters/previews',exist_ok=True)
     scene.render.filepath=os.path.abspath('characters/previews/'+name+'.png')
     bpy.ops.render.render(write_still=True)

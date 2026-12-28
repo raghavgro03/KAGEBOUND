@@ -23,6 +23,13 @@ func run():
 			count = size
 			var clips: PackedStringArray = actor.player.get_animation_list()
 			assert(clips.size() >= 29 and character+"Ultimate" in clips)
+			if actor.ROSTER.find(character) >= 8:
+				assert(actor.play("Transform"))
+				actor.player.advance(0)
+				var mantle := rig.find_bone("Mantle")
+				var initial := rig.get_bone_pose_scale(mantle)
+				actor.player.seek(actor.player.current_animation_length, true)
+				assert(rig.get_bone_pose_scale(mantle).x > 2 * initial.x)
 			for clip in clips:
 				assert(actor.play(clip))
 				actor.player.advance(0)
