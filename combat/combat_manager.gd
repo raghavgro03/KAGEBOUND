@@ -1,5 +1,6 @@
 extends Node
 
+const Tactics = preload("res://ai/tactics.gd")
 const Fighter = preload("res://combat/fighter.gd")
 const Elements = preload("res://abilities/elements.gd")
 
@@ -23,6 +24,13 @@ func attach(body: Node3D, id: String, hostile := false, health := 100.0):
 	var actor = Fighter.new(body, id, hostile, health)
 	fighters.append(actor)
 	return actor
+
+func enemy(body: Node3D, id: String, route := [], difficulty := 1.0, health := 0.0):
+	var boss = Tactics.BOOK.has(id)
+	var a = attach(body,id,true,health if health > 0 else (320 if boss else 60))
+	a.brain = Tactics.new(a,route,difficulty)
+	if boss: boss_phase_changed.emit(a,1,Tactics.BOOK[id][1][0])
+	return a
 
 func detach(actor):
 	fighters.erase(actor)
@@ -121,6 +129,11 @@ func advance(dt):
 			a.brain.think(self,a,dt)
 		if a.move == "": continue
 		var old = a.age
+		if a.move in ["collapse","singularity"] and old < a.startup:
+			for victim in fighters:
+				if not victim.hostile and victim.hp > 0 and victim.roll <= 0 and visible_to(a,victim):
+					var pull = a.zones[0].center - victim.body.global_position
+					victim.translate_by(pull.slide(Vector3.UP).limit_length(2 * minf(dt,a.startup-old)))
 		a.age += dt
 		if old < a.startup and a.age >= a.startup:
 			if a.move in ["skill","ultimate"]:
@@ -168,6 +181,9 @@ func resolve(a,b):
 	if elemental:
 		var element = Elements.NAMES[a.id]
 		amount = Elements.DAMAGE[element] * (2 if a.move == "ultimate" else 1)
+		if b.brain != null and b.brain.boss and Tactics.BOOK[b.id][0] == element:
+			amount *= 1.5
+			cue(b,"weakness")
 		Elements.impact(a,b,a.move == "ultimate")
 	if b.guard and b.forward().dot(b.body.global_position.direction_to(a.body.global_position)) > 0:
 		if b.parry > 0:
@@ -189,6 +205,10 @@ func resolve(a,b):
 	if not a.hostile and not elemental: a.charge = minf(100,a.charge + 15)
 	var before = b.hp
 	b.hp = maxf(0,b.hp - amount)
+	if b.brain != null:
+		b.brain.memory = 2
+		b.brain.last_seen = a.body.global_position
+		b.brain.transform(self,b)
 	damage.emit(a,b,before - b.hp)
 	cue(b,"hit")
 	if b.hp == 0:

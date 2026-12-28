@@ -89,5 +89,51 @@ func run():
 	hero.hp = 1
 	incoming()
 	check(m.finished and hero.hp == 0 and deaths > 0,"death")
+	test_ai()
 	print(checks," checks, ",failures," failures")
 	quit(int(failures > 0))
+
+func test_ai():
+	setup()
+	foe.brain = Manager.Tactics.new(foe,[Vector3.RIGHT * 4],1)
+	hero.body.position.z = 6
+	m.advance(0.1)
+	check(foe.brain.state == "patrol" and foe.body.position.x > 0,"blind patrol")
+	foe.face(hero.body.position)
+	m.advance(0.1)
+	check(foe.brain.state == "pursuit","pursuit")
+	hero.body.position.z = 30
+	m.advance(0.1)
+	check(foe.brain.state == "search","memory")
+	m.advance(2.1)
+	check(foe.brain.state == "patrol","forget")
+	hero.body.position = foe.body.position + Vector3.BACK
+	m.advance(0.01)
+	check(foe.move == "cut" and hero.hp == 100,"warning")
+	m.advance(0.73)
+	check(hero.hp == 88,"AI hit")
+	for id in Manager.Tactics.BOOK:
+		setup("Akio")
+		m.detach(foe)
+		var forms = Manager.Tactics.BOOK[id]
+		var phases = []
+		m.boss_phase_changed.connect(func(_a,p,_f): phases.append(p))
+		foe = m.enemy(foe.body,id,[],1.0,60.0)
+		var previous = wins
+		for phase in range(1,forms.size()):
+			check(foe.phase == phase and phases.size() == phase,id + " form")
+			for move in forms[phase][1].split(" "):
+				foe.stun = 0
+				foe.brain.delay = 0
+				m.advance(0.01)
+				check(foe.move == move and not foe.zones.is_empty(),id + move)
+				foe.cancel()
+			foe.ward = 0
+			foe.brain.delay = 5
+			hero.charge = 100
+			m.act(hero,"ultimate")
+			m.advance(0.46)
+			if phase < forms.size()-1:
+				check(foe.hp > 0 and foe.ward > 0 and not m.finished,id + " transition")
+				m.advance(0.5)
+		check(foe.hp == 0 and wins == previous + 1,id + " victory")
