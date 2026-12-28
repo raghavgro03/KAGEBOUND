@@ -32,7 +32,8 @@ static func finish(key):
 	return finishes[key]
 
 func put(key, pos, scale_by=Vector3.ONE, yaw=0.0, color=Color.WHITE):
-	var zone = Vector2i(floor(pos.x/26),floor(pos.z/26))
+	var cell = 12 if key in ["Roof","Cedar"] else 26
+	var zone = Vector2i(floor(pos.x/cell),floor(pos.z/cell))
 	var id = [key,zone]
 	if not batches.has(id):
 		batches[id] = []
@@ -67,6 +68,29 @@ func _process(_delta):
 	max_batch_us = maxi(max_batch_us,Time.get_ticks_usec()-start)
 	set_process(not pending.is_empty())
 
+var detail := 2
+
+func _enter_tree():
+	add_to_group("cedar_quality")
+	apply_detail(get_tree().get_meta("cedar_detail",2))
+
+func apply_detail(level:int):
+	detail = clampi(level,0,3)
+	for batch in get_children():
+		if batch.has_meta("piece"):
+			set_range(batch,detail)
+
+# Switch both halves of a batch together, including batches streamed after F2.
+func set_range(batch:MultiMeshInstance3D,level:int):
+	var key = batch.get_meta("piece")
+	var lod = batch.get_meta("lod")
+	var split = [11,15,19,25][level]
+	var end = [48,60,78,90][level] if key!="Ridge" else 90
+	var simple = level==0 and key in ["Roof","Cedar"]
+	batch.visible = not (simple and lod==0)
+	batch.visibility_range_begin = split if lod==1 and not simple else 0
+	batch.visibility_range_end = split if lod==0 or key in ["Sedge","Track"] else end
+
 func emit_batch(id):
 	var key = id[0]
 	var far = {"Spray":"Distant","Roof":"RoofFar","Cedar":"CedarFar"}.get(key)
@@ -88,12 +112,9 @@ func emit_batch(id):
 			group.material_override = surfaces.canopy
 		elif surfaces and key=="Sedge" and surfaces.get("foliage"):
 			group.material_override = surfaces.foliage
-		group.visibility_range_end = 25 if key in ["Sedge","Track"] else 78
-		if far:
-			if part==far:
-				group.visibility_range_begin = 25
-			else:
-				group.visibility_range_end = 25
+		group.set_meta("piece",key)
+		group.set_meta("lod",choices.find(part) if far else -1)
+		set_range(group,detail)
 		if part in ["Sedge","Track","Distant","Falls"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group)

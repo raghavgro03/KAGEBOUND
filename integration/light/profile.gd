@@ -11,6 +11,9 @@ func golden_hour(region := 0):
 
 func set_quality(level:int) -> void:
 	super(level)
+	if is_inside_tree():
+		get_tree().set_meta("cedar_detail",quality)
+		get_tree().call_group("cedar_quality","apply_detail",quality)
 	if cinematic:
 		cinematic.configure(self)
 

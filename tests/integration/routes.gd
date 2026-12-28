@@ -19,6 +19,18 @@ func run():
 		var cast = foe.p.get_node("Costume")
 		assert(cast.rig.get_bone_count()==57 and cast.play("Transform"))
 		assert(cast.player.assigned_animation=="Recovery")
+	var art=main.land.get_child(0).get_node("CampaignArt")
+	for low in [true,false]:
+		main.quality(low)
+		var roofs=0
+		for b in art.get_children():
+			if b.get_meta("piece","")=="Roof":
+				roofs+=1
+				if b.get_meta("lod")==0:
+					assert(b.visible!=low)
+				else:
+					assert(b.visible and b.visibility_range_begin==(0 if low else 19))
+		assert(roofs>0)
 	main.visuals.gfx.set_wind(Vector2(0,1),1.25)
 	for surface in ["foliage","canopy","water"]:
 		assert(main.visuals.gfx.surfaces[surface].get_shader_parameter("wind_dir")==Vector2(0,1))
@@ -68,6 +80,12 @@ func run():
 	j.fight.act(j.hero,"release")
 	assert(j.fight.act(j.hero,"light"))
 	assert(j.feedback.views[j.hero].clip=="Cut1")
+	j.enemy.stun=3
+	for expected in ["Cut2","Cut3"]:
+		for i in 10: j.fight.advance(1.0/60)
+		assert(j.fight.act(j.hero,"light"))
+		for i in 13: j.fight.advance(1.0/60)
+		assert(j.feedback.views[j.hero].clip==expected)
 	j.end_duel(false)
 	assert(j.champion.player.speed_scale==1)
 	print("RIGGED PARRY PASS")

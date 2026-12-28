@@ -276,6 +276,7 @@ func warnings():
 	marker.surface_end()
 
 func _physics_process(dt):
+	var origin=player.position
 	var v=direction()
 	if not fight:
 		var heading=champion.global_rotation.y
@@ -306,7 +307,14 @@ func _physics_process(dt):
 	var clip=champion.player.current_animation
 	if (not fight or hero.move=="") and (clip in champion.LOOPS or not champion.player.is_playing()):
 		var next="Idle" if panel.visible or v==Vector3.ZERO else ("Sprint" if Input.is_key_pressed(KEY_SHIFT) and not fight else "Jog")
-		if champion.forest and next in ["Jog","Sprint"]: next="Walk"
+		if champion.forest:
+			var delta_pos=player.position-origin
+			delta_pos.y=0
+			var speed=delta_pos.length()/maxf(dt,.0001)
+			next="Walk" if speed>.1 and not panel.visible else "Idle"
+			# Match the planted foot to travel, without changing attack playback.
+			if next=="Walk" and clip=="Walk":
+				champion.player.play("Walk",.1,clampf(speed/3.6,.78,1.65))
 		if clip!=next: champion.play(next)
 	gfx.hour=journey.data.hour
 	gfx.cinematic.region=current(player.position)

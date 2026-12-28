@@ -74,7 +74,8 @@ func _request(a, action):
 		return
 	v.action = action
 	v.phase = ""
-	var clip = {"light":"Light","heavy":"Heavy","counter":"Light","skill":"Cast",
+	var cut = ["Light","Combo","Heavy"][clampi(a.chain-1,0,2)]
+	var clip = {"light":cut,"heavy":"Heavy","counter":"Combo","skill":"Cast",
 		"ultimate":a.id+"Ultimate"}.get(action,"Heavy")
 	if is_instance_valid(v.anim) and v.anim.play(clip):
 		v.clip = v.anim.player.assigned_animation
