@@ -5,6 +5,7 @@ uniform vec3 tint : source_color = vec3(.25,.37,.16);
 uniform vec2 wind_dir = vec2(1.,0.);
 uniform float wind = 1.;
 uniform float sway_m = .19;
+uniform bool instance_tint = false;
 void vertex(){
 	vec2 center=MODEL_MATRIX[3].xz;
 	float phase=TIME*1.6-dot(center,wind_dir)*.48;
@@ -14,7 +15,7 @@ void vertex(){
 }
 void fragment(){
 	vec4 tex=texture(leaves,UV);
-	ALBEDO=tex.rgb*tint;
+	ALBEDO=tex.rgb*tint*(instance_tint ? COLOR.rgb : vec3(1.));
 	ALPHA=tex.a;
 	ALPHA_SCISSOR_THRESHOLD=.45;
 	ROUGHNESS=.78;

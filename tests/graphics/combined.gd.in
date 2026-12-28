@@ -1,0 +1,15 @@
+extends "res://tests/integration/render.gd"
+# Disposable test process only. Resolve the host's existing preload in memory.
+const Candidate = preload("res://graphics/testing_profile.gd")
+
+func shot(tag):
+	if tag == "road":
+		assert(current_scene.visuals.gfx.get_script() == Candidate)
+	else:
+		assert(current_scene.gfx.get_script() == Candidate)
+	await super(tag)
+
+func _initialize():
+	var script: Resource = Candidate
+	script.take_over_path("res://integration/light/profile.gd")
+	super()
