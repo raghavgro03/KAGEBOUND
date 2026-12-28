@@ -1,0 +1,43 @@
+KAGEBOUND   |   ECLIPSE TRIALS   |   0.3 prototype
+Run ./Launch.sh with Godot 4.8. Enter starts or resumes. Esc pauses or exits.
+Use WASD and mouse look. Left click for a three-hit sequence. Space dodges.
+F parries before impact. Red is health, blue spirit, gold ultimate charge.
+Q spends 40 spirit. R at full charge strikes within 9 m and heals 14 HP.
+
+Switch during play with number keys while outside a swing or dodge.
+1 Ren     Storm     Area strike
+2 Aya     Tide      Strike and heal 12
+3 Goro    Ember     Heavy damage
+4 Sora    Wind      Knockback and spirit refund
+5 Yuki    Frost     Interrupt and freeze
+6 Daichi  Stone     Three seconds of protection
+7 Hana    Bloom     Heal 20 and strike
+8 Akio    Light     Gain extra ultimate charge
+
+Use E near the elder in regions one and five, the gold charm on the
+right side of the road, then the elder again. Errands last for the session.
+Defeat both sentries to expose each boss. Keep going past the second gate
+after victory. You can return along cleared sections before the next fight.
+The original checkpoint file records the next region. Shion resets it.
+G opens the concept collection. M shows the illustrated map.
+Use arrows to browse and Esc to close. Art includes alternate designs.
+
+The road is linear with narrow boundaries. Environments and foes are
+stylized primitives. Heroes share a nine-bone model with procedural poses.
+Rebuild the supplied wanderer.glb from the project directory with
+blender -b --factory-startup --python champions.py
+Keep ren.py as the source for the torso. Original GLBs are retained.
+
+Automated checks (look for PASS in output)
+./Launch.sh --headless --quit-after 90 -- --test
+./Launch.sh --headless --quit-after 90 -- --campaign
+./Launch.sh --headless --quit-after 90 -- --road
+Campaign runs simulated inputs. Road uses forced kills to isolate travel.
+On a graphical desktop run ./Launch.sh -- --capture for nine PNGs
+in Godot user data. The game prints paths and FPS, then exits.
+
+Cloud development
+Use Godot 4.8 on PATH. From the repository root run ./check-game.sh
+to test all three suites with temporary saves. Blender is optional.
+Use ./Launch.sh on a graphical desktop. Use separate branches for
+concurrent changes and review changes before merging shared files.
