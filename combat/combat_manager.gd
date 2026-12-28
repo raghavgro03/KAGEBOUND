@@ -4,6 +4,7 @@ const Tactics = preload("res://ai/tactics.gd")
 const Fighter = preload("res://combat/fighter.gd")
 const Elements = preload("res://abilities/elements.gd")
 
+signal contact_confirmed(event: Dictionary)
 signal animation_requested(actor, action)
 signal damage(source, victim, amount)
 signal visual_effect(actor, effect)
@@ -178,6 +179,14 @@ func stagger(a, seconds):
 
 func resolve(a,b):
 	if b.roll > 0.1 or b.ward > 0: return
+	var direction = a.body.global_position.direction_to(b.body.global_position)
+	if direction.is_zero_approx(): direction = a.forward()
+	var event = {
+		"attacker":a, "target":b, "action":a.move, "age":a.age,
+		"startup":a.startup, "duration":a.duration, "blade_direction":a.forward(),
+		"direction":direction, "position":b.body.global_position + Vector3.UP * b.height * 0.58 - direction * b.radius,
+		"intensity":clampf(a.power / 40.0,0.35,1.0), "amount":0.0
+	}
 	var amount = a.power
 	var elemental = a.move in ["skill","ultimate"]
 	if elemental:
@@ -191,14 +200,20 @@ func resolve(a,b):
 		if b.parry > 0:
 			b.counter = 0.8
 			stagger(a,0.75)
+			event.outcome = "parry"
+			event.intensity = 0.85
+			contact_confirmed.emit(event)
 			cue(b,"parry")
 			return
 		b.stamina = maxf(0,b.stamina - amount)
 		b.posture += amount * 2
 		if b.stamina > 0 and b.posture < 100:
+			event.outcome = "block"
+			contact_confirmed.emit(event)
 			cue(b,"block")
 			return
 		b.posture = 100
+		event.outcome = "guard_break"
 		cue(b,"guard_break")
 	b.posture += amount * 0.65
 	if b.posture >= 100:
@@ -211,6 +226,10 @@ func resolve(a,b):
 		b.brain.memory = 2
 		b.brain.last_seen = a.body.global_position
 		b.brain.transform(self,b)
+	event.amount = before - b.hp
+	event.intensity = clampf(event.amount / 40.0,0.35,1.0)
+	if not event.has("outcome"): event.outcome = "hit"
+	contact_confirmed.emit(event)
 	damage.emit(a,b,before - b.hp)
 	cue(b,"hit")
 	if b.hp == 0:

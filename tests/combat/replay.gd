@@ -31,7 +31,20 @@ func snapshot(a):
 		a.brain.state if a.brain else "",a.brain.delay if a.brain else 0]
 
 func observe(m, mode):
-	pass
+	feedback = null
+	m.contact_confirmed.connect(func(e):
+		hits.append(e.outcome)
+		expect(e.position.is_finite() and e.blade_direction.is_normalized(), "contact data"))
+	if mode == 0: return
+	feedback = preload("res://combat/feedback.gd").new()
+	m.add_child(feedback)
+	feedback.bind(m)
+	feedback.reduced_motion = mode == 2
+	feedback.camera_impact.connect(func(strength,_event):
+		cameras += 1
+		expect((strength == 0) == (mode == 2),"camera strength"))
+	for a in m.fighters:
+		feedback.register(a,a.body.get_child(0))
 
 func replay(label, mode):
 	events.clear()
@@ -97,16 +110,32 @@ func replay(label, mode):
 					m.act(hero,"ultimate")
 		if m.can_process():
 			m.advance(DT)
+			if mode:
+				feedback._process(DT)
+				if mode == 2: expect(feedback.sparks.is_empty(),"quiet mode")
+		elif mode: expect(not feedback.can_process(),"pause")
 		events.append([frame,m.finished,m.fighters.map(snapshot)])
 	var digest = var_to_bytes(events).hex_encode().sha256_text()
+	expect(hits.size() == confirmed,label + " count")
+	if mode: expect(cameras == confirmed,label + " camera")
+	if label == "parry": expect(hits[0] == "parry","perfect")
+	if label == "miss": expect(hits[0] == "hit","late")
+	if label == "pair": expect(confirmed == 6,"simultaneous")
+	if label == "dodge": expect(confirmed == 1,"first avoided")
 	count += confirmed
 	m.free()
+	expect(not is_instance_valid(feedback),"unload")
 	return digest
 
 func run():
 	var labels = ["combo","pair","parry","miss","dodge","interrupt","death","phases","pause"] + Combat.Elements.NAMES.keys()
+	var golden = FileAccess.get_file_as_string("res://tests/combat/baseline.txt")
 	for label in labels:
 		var baseline = replay(label,0)
 		print(label," ",baseline," ",confirmed)
-		expect(replay(label,0) == baseline,label)
+		if Engine.get_version_info().string.begins_with("4.7.2"):
+			expect(golden.contains("%s %s %d" % [label,baseline,confirmed]),label + " baseline")
+		for mode in [1,2]:
+			expect(replay(label,mode) == baseline,label)
+	print("Replays ",labels.size()*3," confirmations ",count," failures ",errors)
 	quit(int(errors > 0))
