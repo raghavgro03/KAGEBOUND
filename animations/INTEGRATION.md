@@ -2,6 +2,16 @@
 
 The optional human pipeline lives in `assets/characters/forest/`. The older Shrine assets and their `equip()` API remain available for existing scenes. Use the new API explicitly. The preview and its optional host load no saves, run no combat simulation and apply no damage.
 
+## Current combined-game handoff
+
+Use [forest_manifest.json](forest_manifest.json) for the 38 file hashes, adapter aliases, measured clip lengths, loop flags, travel and normalized presentation events. See [FOREST_VALIDATION.md](FOREST_VALIDATION.md) for the combined duel test. The older preview and probe below describe an earlier host.
+
+For dev/testing at f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6 the integration owner should copy only the manifest's GLBs to their listed destinations. Retain the host's import UIDs, 60 Hz sampling, disabled optimizer and existing actor.gd plus its base. The testing subclass declares forest and FOREST_EVENTS itself. Replacing its base with this branch's full manager would redeclare both. Apply the host's PI yaw once. The authored model faces -Z, with +Y up and distances in metres.
+
+The rig retains 57 joints. Scabbard is a new virtual socket at the sheath mouth, parented to Hips using the bind transform. Its local -Z points down the sheath. This branch resolves it via socket_world. To enable it in the combined build, also copy animations/forest_sockets.gd and have the testing actor's socket_world override return preload("res://animations/forest_sockets.gd").scabbard_world(rig) for a mounted forest actor requesting &"Scabbard". The testing snapshot only exposes the existing bone sockets. Weapon, Support and Tip work without the helper.
+
+Map combat startup completion to normalized 0.5 for each cut. Cut1 crosses towards negative local X, Cut2 reverses towards positive X, and Cut3 descends with a deeper weight shift. Trail windows are given below. Combat owns hit timing. All clips stay in place, including Dodge. Host movement supplies travel. One step covers 0.23 m at the matched walk speed.
+
 ## First playable motion review
 
 Run `godot res://characters/forest/duel.tscn`. On the combined game, the scene uses the existing world manager in non-standalone mode and calls `center(0)` and `stream()` to stage the duel on the Forest of Lost Souls road. With no world manager it uses a neutral background. Camera, lights and fog exist only in the preview. The recorded take used the combined world from dev/testing at d9aaaf7be688eed99536b4311e06e64f1b2cfaa2.
@@ -43,7 +53,7 @@ The forest actor faces **negative Z**, with Y up, meters and a fixed Root. The h
 | Hit | 0.7 | recoil |
 | Recovery | 0.7 | settle 0.88 |
 
-Aliases are Light → Cut1, Heavy → Cut3, PerfectParry → Parry, RollForward → Dodge, Stagger → Hit and Jog/Sprint → Walk. These aliases reuse the target motion. There are no dedicated running or rolling takes in this set. The authoring stride is 0.46 m per cycle. For a steady pace of v m/s pass 0.46/v seconds. For the first half of a cycle the right foot plants, then the left. Foot contact is validated on level ground at the authored speed. Fast traversal, slopes and interrupted locomotion need host foot IK. The presentation signal emits forward cue crossings and flushes the last interval on completion. Clear transient effects on interruption.
+Aliases are Light → Cut1, Combo → Cut2, Heavy → Cut3, PerfectParry → Parry, RollForward → Dodge, Stagger → Hit and Jog/Sprint → Walk. These aliases reuse the target motion. There are no dedicated running or rolling takes in this set. The authoring stride is 0.46 m per cycle. For a steady pace of v m/s pass 0.46/v seconds. For the first half of a cycle the right foot plants, then the left. Foot contact is validated on level ground at the authored speed. Fast traversal, slopes and interrupted locomotion need host foot IK. The presentation signal emits forward cue crossings and flushes the last interval on completion. Clear transient effects on interruption.
 
 ## Rig and socket adapter
 

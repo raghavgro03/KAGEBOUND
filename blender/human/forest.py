@@ -612,7 +612,7 @@ def build(name, low):
             radius = 0.015 + v * (0.29 if name == "Ronin" else 0.225)
             return (
                 radius * sin(a),
-                0.036 + radius * cos(a),
+                0.036 + radius * cos(a) * (0.775 if name == "Ronin" else 1.0),
                 1.91 - 0.179 * v + 0.014 * cos(3 * a) * v,
             )
 

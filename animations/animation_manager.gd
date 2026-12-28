@@ -75,7 +75,7 @@ func _emit_until(clip: StringName, phase: float):
 
 # Optional high-detail pipeline. Keep equip() and the legacy +Z convention intact.
 const FOREST_CLIPS = {
-	"Light":"Cut1", "Heavy":"Cut3", "PerfectParry":"Parry",
+	"Light":"Cut1", "Combo":"Cut2", "Heavy":"Cut3", "PerfectParry":"Parry",
 	"RollForward":"Dodge", "Stagger":"Hit", "Jog":"Walk", "Sprint":"Walk"
 }
 const FOREST_EVENTS = {
