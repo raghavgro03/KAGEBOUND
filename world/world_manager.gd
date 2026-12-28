@@ -12,6 +12,7 @@ const GRID = [0,7,3,1,8,4,2,6,5]
 @export var terrain_material: Material
 var surfaces
 var loaded = {}
+var parked := {}
 var links = {}
 var exposure = 0.0
 var pavilion: Node3D
@@ -44,24 +45,37 @@ func sync_links():
 			links[key].queue_free()
 			links.erase(key)
 
+func prepare_tile(id):
+	var tile = Region.new()
+	tile.position = center(id)
+	tile.terrain = terrain_material
+	tile.pavilion = pavilion
+	tile.surfaces = surfaces
+	add_child(tile)
+	# Register the final world transform before parking can suppress notifications.
+	tile.force_update_transform()
+	tile.build(id,COLORS[id],BOSSES[id],false)
+	return tile
+
 func stream(p):
 	var changed = false
 	for id in GRID:
 		var d = (center(id)-p).abs()
 		if max(d.x,d.z)<72 and not loaded.has(id):
-			var tile = Region.new()
-			tile.position = center(id)
-			tile.terrain = terrain_material
-			tile.pavilion = pavilion
-			tile.surfaces = surfaces
-			add_child(tile)
+			var tile = parked[id]
+			parked.erase(id)
+			# Diagnostic cell changes require rebatching the next activation.
+			if tile.scenery.cell_override != clampi(get_tree().get_meta("cedar_cell",0),0,80):
+				tile.free()
+				tile = prepare_tile(id)
 			loaded[id] = tile
-			tile.build(id,COLORS[id],BOSSES[id])
+			tile.set_active(true,journey.data.taken)
 			region_loaded.emit(id,tile)
 			changed = true
 		elif max(d.x,d.z)>82 and loaded.has(id):
 			region_unloading.emit(id,loaded[id])
-			loaded[id].queue_free()
+			parked[id] = loaded[id]
+			parked[id].set_active(false)
 			loaded.erase(id)
 			changed = true
 	if changed:
@@ -78,6 +92,10 @@ func _ready():
 		push_error("Missing pavilion")
 		return
 	pavilion = doc.generate_scene(data)
+	# The grid is fixed. Construct each static tile once at level load.
+	for id in GRID:
+		parked[id] = prepare_tile(id)
+		parked[id].set_active(false)
 	stream(Vector3.ZERO)
 	if not standalone:
 		return

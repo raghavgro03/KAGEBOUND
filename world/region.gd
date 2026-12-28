@@ -79,7 +79,7 @@ func tree(x,z,_tint):
 	solid(Vector3(x,h/2,z),Vector3(.8,h,.8))
 	scenery.plant(Vector3(x,0,z),h)
 
-func build(id, tint, boss):
+func build(id, tint, boss, bake_now := true):
 	index = id
 	if not terrain and surfaces:
 		terrain = surfaces.get("terrain")
@@ -153,7 +153,29 @@ func build(id, tint, boss):
 	navigation_mesh.agent_radius = .5
 	navigation_mesh.agent_height = 1.75
 	navigation_mesh.agent_max_climb = .25
-	bake_navigation_mesh(true)
+	if bake_now:
+		bake_navigation_mesh(true)
+
+# Keep server resources registered. StaticBody3D's default REMOVE mode
+# takes its shapes out of physics when its inherited process mode is disabled.
+func set_active(active: bool, taken: Array = []):
+	enabled = active
+	process_mode = PROCESS_MODE_INHERIT if active else PROCESS_MODE_DISABLED
+	visible = active
+	if active and not is_baking() and navigation_mesh.get_polygon_count()==0:
+		bake_navigation_mesh(true)
+	for point in points:
+		var kind = point.get_meta("kind")
+		var group = "kage_"+kind
+		if not active:
+			point.remove_from_group(group)
+			continue
+		if not point.is_in_group(group):
+			point.add_to_group(group)
+		if point.has_meta("home"):
+			point.position = point.get_meta("home")
+		if kind in ["chest","herb"]:
+			point.visible = kind+str(index) not in taken
 
 func details(tint):
 	if index == 8:
