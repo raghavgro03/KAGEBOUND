@@ -4,7 +4,18 @@ var ui=CanvasLayer.new()
 var hero
 var foes=[]
 var yaw=0.0
-var pitch=.32
+var pitch=.21
+var distance=5.4
+var capture_grace=0
+var pace=5.0
+var stride=0.0
+var muted=false
+var lightweight=false
+var status_line
+var resources=[]
+var audio_pool=[]
+var audio_index=0
+var auto_run=false
 var hp=100
 var spirit=100.0
 var roll=0.0
@@ -137,6 +148,7 @@ func build():
  sun=DirectionalLight3D.new()
  add_child(sun)
  sun.rotation_degrees=Vector3(-42,-33,0)
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
  sun.shadow_enabled=true
  sun.directional_shadow_max_distance=42
  sun.light_color=Color("ffecd4")
@@ -146,12 +158,17 @@ func build():
   landscape(root,region)
   batch(root)
  resident=pivot(self,Vector3(-3,0,6))
+ contact_shadow(resident)
  part(resident,Vector3(0,.75,0),Vector3(.82,1.57,.65),"783e38",true)
  part(resident,Vector3(0,1.66,0),Vector3(.49,.55,.49),"da996c",true)
  part(resident,Vector3(0,1.92,0),Vector3(1.22,.32,1.22),"d9ac58",true)
  token=pivot(self,Vector3(3,1,-14))
  part(token,Vector3.ZERO,Vector3(.48,.48,.48),"ffcc69").rotation.z=.78
- for n in 3: sounds.append(make_sound(n))
+ for n in 4: sounds.append(make_sound(n))
+ for i in 6:
+  var player=AudioStreamPlayer.new()
+  add_child(player)
+  audio_pool.append(player)
 func batch(root):
  var groups={}
  for node in root.find_children("*","MeshInstance3D",true,false):
@@ -223,6 +240,27 @@ func landscape(root,stage):
    part(root,Vector3(0,y,z),Vector3(2*y+.9,.38,.53),"282337" if y>6 else "be3724")
  for i in 220:
   part(root,Vector3(randf_range(-6,6),.04,randf_range(-30,10)),Vector3(.12,.025,.07),"ffb0ba",true)
+var contact_material
+func contact_shadow(actor):
+ if not contact_material:
+  var fade=GradientTexture2D.new()
+  fade.gradient=Gradient.new()
+  fade.gradient.colors=PackedColorArray([Color("191327a0"),Color("19132700")])
+  fade.fill=GradientTexture2D.FILL_RADIAL
+  fade.fill_from=Vector2(.5,.5)
+  fade.fill_to=Vector2(1,.5)
+  contact_material=StandardMaterial3D.new()
+  contact_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  contact_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+  contact_material.albedo_texture=fade
+ var shadow=MeshInstance3D.new()
+ shadow.mesh=PlaneMesh.new()
+ shadow.mesh.size=Vector2(1.55,1.08)
+ shadow.material_override=contact_material
+ shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ actor.add_child(shadow)
+ shadow.position.y=.035
+
 func fighter(pos,enemy):
  var p=pivot(self,pos)
  var cloth=paints[stage] if enemy else "20284a"
@@ -280,6 +318,7 @@ func fighter(pos,enemy):
  else:
   part(blade,Vector3(0,.74,0),Vector3(.064,1.52,.048),"ff4961" if enemy else "65edff")
   part(blade,Vector3(0,.14,0),Vector3(.27,.06,.18),"e0af51")
+ contact_shadow(p)
  return p
 func rect(x,y,w,h,color):
  var r=ColorRect.new()
@@ -300,26 +339,37 @@ func label(x,y,txt,n):
 func _ready():
  testing="--test" in OS.get_cmdline_user_args()
  var args=OS.get_cmdline_user_args()
- if "--road" in args or "--capture" in args: file="user://road_check.txt"
+ auto_run="--benchmark" in args or "--capture" in args or "--controls" in args
+ muted=get_tree().get_meta("muted",false)
+ if "--road" in args or auto_run: file="user://road_check.txt"
  if "--campaign" in args:
   file="user://test_campaign.txt"
   if not get_tree().has_meta("campaign_started"):
    get_tree().set_meta("campaign_started",true)
    FileAccess.open(file,FileAccess.WRITE).store_string("0")
  if not testing and FileAccess.file_exists(file): stage=clampi(FileAccess.get_file_as_string(file).to_int(),0,7)
- if "--road" in args or "--capture" in args: stage=0
+ if "--road" in args or auto_run: stage=0
  build()
  hero=fighter(Vector3(0,0,7),false)
  frontier=stage
  enter_region(stage)
  add_child(ui)
- rect(20,20,320,108,"171627ce")
- hud=label(36,24,"REN   /   STORM",19)
+ rect(24,22,312,120,"100f20df")
+ rect(24,22,3,120,"dfae65")
+ hud=label(42,29,"",20)
  for i in 3:
-  rect(36,59+i*21,284,11,"393143")
-  bars.append(rect(36,59+i*21,284,11,["ec5362","51dff4","ffc060"][i]))
- message=label(438,33,"",22)
- label(33,669,"WASD  Move     Mouse  Look     LMB  Slash     F  Parry     Space  Dodge     Q  Power     1–8  Switch     R  Ultimate     Esc  Pause",18)
+  var y=68+i*24
+  label(42,y-7,["HP","SP","ULT"][i],13)
+  rect(84,y,192,7,"484052")
+  bars.append(rect(84,y,192,7,["ed6976","67dfe5","ffc060"][i]))
+  resources.append(label(286,y-7,"",13))
+ message=label(380,32,"",20)
+ message.custom_minimum_size.x=520
+ message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ rect(24,656,1232,42,"100f20d9")
+ label(42,665,"WASD   Move     Shift   Sprint     LMB   Slash     F   Parry     Space   Dodge     Q / R   Arts     1–8   Switch     E   Talk     M   Map     Esc   Pause",16)
+ status_line=label(985,30,"",15)
+ quality(get_tree().get_meta("low","Intel" in RenderingServer.get_video_adapter_name() or "--low" in args))
  menu=TextureRect.new()
  ui.add_child(menu)
  var art=Image.new()
@@ -336,8 +386,8 @@ func _ready():
  info.reparent(menu)
  equip(get_tree().get_meta("chosen",0))
  update_cam()
- task_label=label(24,165,"",17)
- seal=label(24,135,"",17)
+ task_label=label(30,188,"",17)
+ seal=label(30,153,"",17)
  bossbar=rect(430,79,390,8,"d43a59")
  bossbar.hide()
  book=TextureRect.new()
@@ -348,6 +398,8 @@ func _ready():
  book.hide()
  caption=label(25,680,"",19)
  if "--campaign" in OS.get_cmdline_user_args(): call_deferred("campaign_check")
+ if "--benchmark" in args: call_deferred("benchmark")
+ if "--controls" in args: call_deferred("controls_check")
  if "--road" in args: call_deferred("road_check")
  if "--capture" in args: call_deferred("capture_run")
  if testing:
@@ -415,26 +467,43 @@ func make_sound(n):
  for i in 11025:
   var t=i/22050.0
   noise=lerpf(noise,rng.randf_range(-1,1),.17)
-  var sample=[noise*sin(t*TAU)*exp(-6*t),sin(TAU*(128*t-107*t*t))*exp(-12*t),(sin(3950*t)+.44*sin(7895*t))*exp(-8*t)][n]
+  var sample=[noise*sin(t*TAU)*exp(-6*t),sin(TAU*(128*t-107*t*t))*exp(-12*t),(sin(3950*t)+.44*sin(7895*t))*exp(-8*t),noise*exp(-30*t)+.25*sin(480*t)*exp(-34*t)][n]
   bytes.encode_s16(i*2,int(sample*12000*minf(1,t*400)))
  wav.data=bytes
  return wav
 func cue(n):
- if DisplayServer.get_name()=="headless": return
- var player=AudioStreamPlayer.new()
+ if muted or DisplayServer.get_name()=="headless": return
+ var player=audio_pool[audio_index]
+ audio_index=(audio_index+1)%audio_pool.size()
  player.stream=sounds[n]
- add_child(player)
- player.finished.connect(player.queue_free)
+ player.volume_db=-7 if n==3 else 0
+ player.pitch_scale=1.08 if n==3 and audio_index%2 else 1.0
  player.play()
+
+func quality(low):
+ lightweight=low
+ sun.shadow_enabled=not low
+ get_viewport().scaling_3d_scale=.72 if low else 1.0
+ get_tree().set_meta("low",low)
+ refresh_status()
+
+func refresh_status():
+ status_line.text=("F2   Performance" if lightweight else "F2   Quality")+("     F3   Muted" if muted else "     F3   Sound")
+
 func update_cam():
- var target=hero.position+Vector3.UP*1.35
- cam.position=target+Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*5.5
- var offset=cam.position-target
- if absf(offset.x)>.001:
-  cam.position=target+offset*minf(1,(4.25-signf(offset.x)*target.x)/absf(offset.x))
- hero.visible=cam.position.distance_to(target)>1.15
- cam.near=.05
+ # Keep a useful orbit radius at the roadside by sliding along the road.
+ var target=hero.position+Vector3.UP*1.48
+ var offset=Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*distance
+ offset.x=clampf(offset.x,-4.28-target.x,4.28-target.x)
+ if offset.length()<2.6:
+  offset.y=sqrt(maxf(0,2.6*2.6-offset.x*offset.x-offset.z*offset.z))
+ cam.position=target+offset
+ hero.visible=true
+ cam.near=.08
+ cam.far=112
+ cam.fov=61
  cam.look_at(target)
+
 func effect(pos,r,col,duration=0.0):
  var ring=MeshInstance3D.new()
  var t=TorusMesh.new()
@@ -523,6 +592,14 @@ func _input(ev):
    show_page()
    return
  if gallery: return
+ if ev is InputEventKey and ev.pressed and not ev.echo:
+  if ev.keycode==KEY_F2: quality(not lightweight)
+  if ev.keycode==KEY_F3:
+   muted=not muted
+   get_tree().set_meta("muted",muted)
+   if muted:
+    for player in audio_pool: player.stop()
+   refresh_status()
  if ev.is_action_pressed("ui_cancel"):
   if state in ["title","paused","won","lost"]: get_tree().quit()
   else:
@@ -538,11 +615,21 @@ func _input(ev):
     return
    state="play"
    menu.hide()
-   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+   if not auto_run:
+    Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+    capture_grace=Time.get_ticks_msec()+150
   return
  if ev is InputEventMouseMotion:
-  yaw-=ev.relative.x*.003
-  pitch=clamp(pitch-ev.relative.y*.003,.12,.98)
+  if auto_run or Time.get_ticks_msec()<capture_grace: return
+  yaw=wrapf(yaw-ev.screen_relative.x*.0026,-PI,PI)
+  pitch=clampf(pitch+ev.screen_relative.y*.0026,.065,.65)
+ if ev is InputEventMouseButton and ev.pressed:
+  if ev.button_index==MOUSE_BUTTON_WHEEL_UP: distance=maxf(3.5,distance-.45)
+  if ev.button_index==MOUSE_BUTTON_WHEEL_DOWN: distance=minf(7,distance+.45)
+ if ev is InputEventKey and ev.pressed and ev.keycode==KEY_C:
+  pitch=.21
+  yaw=0
+  distance=5.4
  if swing>0 or roll>0: return
  if ev is InputEventMouseButton and ev.pressed and ev.button_index==1:
   strike(20 if combo%3!=2 else 32,2.65)
@@ -588,7 +675,8 @@ func _physics_process(dt):
   hero.visible=false
   var boss=foes.back().p
   var focus=boss.position+Vector3.UP*1.9
-  cam.position=focus+Vector3(sin(cinematic)*2,cinematic-.8,4+cinematic)
+  var front=-boss.global_basis.z.normalized()
+  cam.position=focus+front.rotated(Vector3.UP,(cinematic-.7)*.39)*(4.4+cinematic)+Vector3.UP*(cinematic-.8)
   cam.look_at(focus)
   boss.scale=Vector3.ONE*1.34*(1+.16*(1-cinematic/1.4))
   if cinematic==0: update_cam()
@@ -600,8 +688,11 @@ func _physics_process(dt):
  guard-=dt
  spirit=minf(100,spirit+dt*10)
  var v=move_dir()
+ var running=Input.is_key_pressed(KEY_SHIFT) and swing<=0 and guard<=0
+ pace=move_toward(pace,7.7 if running else 5.0,dt*16)
  if roll>0: v=dash*3
- hero.position+=v*dt*5
+ var before=hero.position
+ hero.position+=v*dt*(5 if roll>0 else pace)
  hero.position.x=clampf(hero.position.x,-3.85,3.85)
  if hero.position.z < -30.88 and stage<frontier and stage<7:
   travel(1)
@@ -613,10 +704,15 @@ func _physics_process(dt):
  if resident.visible:
   var away=hero.position-resident.position
   if away.length()<.85: hero.position=resident.position+(.85*away.normalized() if away.length()>.001 else Vector3.RIGHT*.85)
+ var moved=minf(before.distance_to(hero.position),dt*8)
+ if roll<=0 and moved>.001:
+  var old_step=floori(stride/PI)
+  stride+=moved*2.3
+  if floori(stride/PI)!=old_step: cue(3)
  token.rotation.y=time*2
- if v.length()>.1 and swing<=0: hero.rotation.y=atan2(-v.x,-v.z)
+ if v.length()>.1 and swing<=0: hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-v.x,-v.z),1-exp(-22*dt))
  ward-=dt
- var gait=sin(time*13)*.55 if v.length()>.1 else 0.0
+ var gait=sin(stride)*(.65 if running else .52) if moved>.001 else 0.0
  var cut=sin(swing*9.24)
  for side in ["Left","Right"]:
   var step=gait if side=="Left" else -gait
@@ -653,6 +749,7 @@ func _physics_process(dt):
     e.wind=0
     e.wait=.6
     p.get_node("arm").rotation.x=0
+    if d>.1: p.look_at(hero.position)
     cinematic=1.4
     cue(1)
     for k in 12:
@@ -694,9 +791,10 @@ func _physics_process(dt):
   elif e.wait<=0:
    e.wind=.48 if e.phase else .75
    markers[p]=effect(p.position,reach,"ff4961",e.wind)
- bars[0].size.x=hp*2.84
- bars[1].size.x=spirit*2.84
- bars[2].size.x=ult*2.84
+ var values=[hp,int(spirit),ult]
+ for i in 3:
+  bars[i].size.x=values[i]*1.92
+  resources[i].text=str(values[i])
  hud.text=ROSTER[chosen]+"   /   "+("R   Ultimate" if ult>=100 else ARTS[chosen])
  seal.text=zones[stage]+"   /   M Map    G Art"
  if state!="play": message.text=("SEAL CLAIMED" if state=="won" else "FALLEN")+"   /   Enter to restart"
@@ -876,4 +974,45 @@ func capture_run():
  for i in 4:
   await get_tree().create_timer(.25).timeout
   await photograph("awakening"+str(i))
+ get_tree().quit()
+
+
+func controls_check():
+ key(KEY_ENTER)
+ key(KEY_SHIFT)
+ key(KEY_W)
+ for i in 30: _physics_process(1.0/60)
+ key(KEY_W,false)
+ key(KEY_SHIFT,false)
+ assert(hero.position.z<3.6)
+ for edge in [-3.85,3.85]:
+  hero.position.x=edge
+  for i in 72:
+   yaw=TAU*i/72
+   update_cam()
+   assert(hero.visible and absf(cam.position.x)<4.3)
+   assert(cam.position.distance_to(hero.position+Vector3.UP*1.48)>2.59)
+ key(KEY_C)
+ assert(yaw==0 and pitch==.21)
+ var low=lightweight
+ key(KEY_F2)
+ assert(lightweight!=low and sun.shadow_enabled==low)
+ key(KEY_F3)
+ assert(muted)
+ print("CONTROLS PASS")
+ get_tree().quit()
+func benchmark():
+ if DisplayServer.get_name()=="headless":
+  get_tree().quit(1)
+  return
+ key(KEY_ENTER)
+ set_physics_process(false)
+ for i in 12: await RenderingServer.frame_post_draw
+ var start=Time.get_ticks_msec()
+ for i in 60:
+  yaw=.23*sin(i*.1)
+  pitch=.21
+  update_cam()
+  await RenderingServer.frame_post_draw
+ print("BENCH FPS ",60000.0/(Time.get_ticks_msec()-start)," calls ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
  get_tree().quit()

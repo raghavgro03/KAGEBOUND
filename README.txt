@@ -1,4 +1,4 @@
-KAGEBOUND   |   ECLIPSE TRIALS   |   0.3 prototype
+KAGEBOUND   |   ECLIPSE TRIALS   |   0.4 prototype
 Run ./Launch.sh with Godot 4.8. Enter starts or resumes. Esc pauses or exits.
 Use WASD and mouse look. Left click for a three-hit sequence. Space dodges.
 F parries before impact. Red is health, blue spirit, gold ultimate charge.
@@ -38,6 +38,16 @@ in Godot user data. The game prints paths and FPS, then exits.
 
 Cloud development
 Use Godot 4.8 on PATH. From the repository root run ./check-game.sh
-to test all three suites with temporary saves. Blender is optional.
+to test all four suites with temporary saves. Blender is optional.
 Use ./Launch.sh on a graphical desktop. Use separate branches for
 concurrent changes and review changes before merging shared files.
+
+0.4 controls
+Hold Shift to sprint. Scroll to zoom. C faces north and resets the camera.
+F2 switches between native resolution with shadows and 72% 3D resolution
+without shadows. The HUD stays at native resolution. Performance mode is
+the default on Intel adapters. Pass --low to request it on other hardware.
+F3 toggles sound. These settings last for the session.
+./Launch.sh -- --benchmark runs a short village orbit test on a graphical
+desktop. It freezes simulation and measures 60 frames after 12 warmup
+frames. This measures rendering only. It does not write campaign progress.
