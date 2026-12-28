@@ -1,29 +1,47 @@
 # Combined build verification
 
-Base commit 46ad3a628701eeefb169c9c324e8477d7913efe8 on dev/testing. See README.md here for setup and reproducible test commands. The integration changes preserve the launch scene, menus, movement, combat resolver, saves and layout. No subsystem branches were merged.
+The integration base was `f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6` on dev/testing. [Launch instructions and exact commands](README.md) cover both playable routes. All four reviewed bases are ancestors of their respective fetched tips. Only the named adapters consume these revisions.
 
-## Resolved handoffs
-
-| Branch | Source revision | Adaptation |
+| Owner | Reviewed base | Applied source tip |
 | --- | --- | --- |
-| dev/animations | ab8f686e45380a5cfaca3732abf16d8c772d46d4 | Preserved the host facing conversion, imported all 38 GLBs with 60 Hz settings and restored forest cue crossings. Grip and interrupted-blend tests explicitly compensate for the host rotation. |
-| dev/combat | a670ed53b03e61e40be1ba3247043ca6d6c40b79 | Use the assigned animation after alias resolution, including Parry. Preserve the Tip socket and restore playback speed on release. Journey owns elemental bursts. Each confirmed parry uses one graphics spark emitter. |
-| dev/graphics | 59f3f5cdd4d76bb7e6db2bc56187cf7ac380ccc3 | Reuse the existing sky and light. Scope shaders to integration/light. Apply wind to water, grass, canopy and particles. Retain the shared procedural grain input. |
-| dev/world | 492eea55e17dac261345498b76c604e87d976f4e | Match the revised cedar kit to the hall, seal, falls, cave and regional verge batches. Preserve the local 25 m detail threshold and 78 m distant range and leave physics to the world manager. |
+| dev/animations | ab8f686e45380a5cfaca3732abf16d8c772d46d4 | 0caecd1a049a9e5aa5d5bb44d22c706d4973abb9 |
+| dev/combat | a670ed53b03e61e40be1ba3247043ca6d6c40b79 | 1dd1e2e0ecc73ab893558ae567a791d21ad42858 |
+| dev/graphics | 59f3f5cdd4d76bb7e6db2bc56187cf7ac380ccc3 | ed337cd54d5c02e31c961fd38eca7920bb35f923 |
+| dev/world | 492eea55e17dac261345498b76c604e87d976f4e | 23a462b2443a6dd7d98e8753bda9b746a621544f |
 
-## Scope
+## Runtime contracts
 
-Use the playable routes from the title for integration reviews. Standalone tests also run against the original subsystem interfaces. All automated saves and captured frames use isolated user data. Render checks use a virtual X display. Keyboard and mouse, scripted combat, scene transitions and save compatibility are covered. Controller input, exported builds, Forward+ and hardware GPU frame rates remain unverified.
+- Keep the 60 Hz import settings, actor facing conversion, travel-driven gait and action aliases. The [manifest](cast/forest_manifest.json) maps 38 upstream sources to their checked destinations. Weapon, Support and Tip come from the rig. Scabbard follows the hip bind frame.
+- Journey retains one combat resolver. Feedback samples Cut1 through Cut3, releases held players on teardown and sends one confirmed impact to the shoulder camera. The host emits cast effects. Graphics owns parry sparks.
+- The profile shares the existing light and environment. It keeps grain on duplicated materials and updates cedar_detail and the cedar_quality group. F2 changes paired mesh ranges. Combat disables optical focus. F7 still changes camera framing.
+- CampaignArt dresses the original corridors. Journey retains the region builder and 72/82 m thresholds. The stream adapter caches visited tiles on demand, up to nine, so first visits can still hitch. Index active content through loaded. Parked regions use an inactive navigation map and disable physics and processing. The adapter restores marker groups, NPC homes and collected items on entry. No cache enters saves. Keep the separate navigation map. Simply toggling enabled produced intermittent partial paths after quick reactivation.
+- The pad translates locally into existing controls. No project input settings changed.
 
-## Combined results
+## Evidence
 
-Godot 4.8 stable 6b1d9928d passed the road, restart, controls, eight-duel Journey, scene reload, camera and save compatibility checks. Road campaign output matched the earlier baseline exactly. Journey ended with 92 coins. The nine-area layout survey matched colliders and marker transforms. The standalone combat suite passed 167 checks. Replays recorded 114 contacts in 51 runs with zero mismatches. A live Kuroha parry test checked one camera cue, unchanged health, the Parry alias, frozen animation and restored playback on both actors. Motion checks passed for 19 models at two detail levels and two sampling rates.
+[Before](../tests/integration/evidence/before.jpg) and [after](../tests/integration/evidence/after.jpg) show Road Trials, Hana and Kuroha above frames 10, 25 and 45 of the duel. These are selected frames from 960 × 540 software captures. The warning rings remain visible, though the two silhouettes overlap at close range. The scripted 30 Hz clip is for visual review only.
 
-Rendered road, Hana and Kuroha frames were inspected at 960 × 540, plus a 60-frame fixed-step combat recording. The separate 1920 × 1080 orbit benchmark timed 30 frames after warm-up on Mesa llvmpipe software OpenGL, AMD EPYC 9V74. Physics was paused during measurement.
+## Software measurements
 
-| Profile | FPS | Median ms | p95 ms | Worst ms | Peak Godot static allocation |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Low, 72% internal scale | 2.03 | 474.5 | 654.0 | 698.8 | 98.8 MiB |
-| High, native scale | 1.23 | 743.7 | 1289.2 | 1411.6 | 99.1 MiB |
+Godot 4.8 stable 6b1d9928d, Compatibility OpenGL, Mesa 25.0.7 llvmpipe on AMD EPYC 9V74, virtual X display, 1920 × 1080 output. The driver warned that changing VSync was unsupported. Both revisions used the same test harness. Orbit timings use 30 completed frames after warmup with paused physics. Live timings cover at least 60 seconds after 12 warmup frames with normal physics and repeated one-second W, D, S, A input through the title routes. Movement distances vary with simulation throughput and event delivery. These are short loops around spawn. The runs include scheduler noise and some concurrent headless work. Small differences are inconclusive.
 
-Every sampled frame exceeded 33 ms. The 60 FPS target was missed on this renderer. The recording uses fixed timesteps, so its playback rate does not measure runtime performance.
+| Run | Scale | Frames | FPS | 1% low FPS | p50 ms | p95 ms | p99 ms | Max ms | >33.33 ms | Static peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| low base | 0.72 | 30 | 5.67 | 4.20 | 167.9 | 237.3 | 238.2 | 238.2 | 30 | 99.0 |
+| low final | 0.72 | 30 | 7.32 | 4.67 | 131.7 | 203.4 | 214.1 | 214.1 | 30 | 99.9 |
+| high base | 1.00 | 30 | 2.12 | 1.65 | 462.5 | 573.5 | 607.2 | 607.2 | 30 | 99.3 |
+| high final | 1.00 | 30 | 2.91 | 2.67 | 342.9 | 368.7 | 373.9 | 373.9 | 30 | 100.0 |
+| road base | 1.00 | 125 | 2.08 | 1.19 | 459.9 | 568.2 | 826.8 | 857.0 | 125 | 82.8 |
+| road final | 1.00 | 144 | 2.39 | 1.42 | 399.7 | 537.6 | 688.5 | 723.6 | 144 | 83.5 |
+| journey base | 0.70 | 607 | 10.10 | 5.00 | 93.4 | 139.7 | 172.4 | 246.4 | 607 | 83.8 |
+| journey final | 0.70 | 609 | 10.15 | 5.12 | 93.4 | 130.6 | 173.8 | 255.5 | 609 | 85.6 |
+
+Every frame exceeded 16.67 ms. The 1% low is the reciprocal of the slowest 1% mean duration, rounded up to whole samples. For the short orbit that is a single frame. Static allocation excludes driver memory and is not process RSS. Hardware GPU performance, VRAM, Forward+, physical controllers and packaged builds remain unverified. Repeat both live runs on target hardware before release.
+
+## QA results for 281e229
+
+The final orbit frame changed from 247,620 to 164,468 primitives on Low (95 to 99 draw calls) and from 953,614 to 563,392 on High (224 to 206 calls). Live road travel covered 83.3 and 71.3 m, Journey 294.1 and 296.7 m. No hardware GPU was exposed.
+
+Headless checks passed for restart, campaign, road controls, all eight duels, nine layout snapshots, 24 directed navigation seams with floor and marker checks, reload, controller event injection, shoulder sweep, horizon, reduced motion, focus and recenter. The standalone world suite passed quest, shrine, hidden route, legacy stage file, round-trip and invalid version checks on isolated data. The headless combined survey took 498 ms for Hana setup and up to 26.913 ms per first region stream. These timings exclude rendering.
+
+Combat passed 167 checks plus 51 combined replays with 114 confirmations and zero failures. The Kuroha test observed one parry cue, freeze and release, then Cut1 through Cut3. Combined checks covered 38 GLB hashes and 76 motion samples across actors, LODs and sampling rates. Standalone validation covered 32 skins. The graphics demo passed weather, all eight elements and cleanup. Final logs were scanned for engine and script errors. No player data was used.
