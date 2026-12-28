@@ -43,7 +43,7 @@ func run():
 				await process_frame
 				await RenderingServer.frame_post_draw
 				var image = root.get_texture().get_image()
-				image.save_jpg("user://%d-%d.jpg" % [id,v],.93)
+				assert(image.save_jpg("user://%d-%d.jpg" % [id,v],.93) == OK)
 				print("view ",id," ",v," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," primitives ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	if "--baseline" in args and not FileAccess.file_exists(FILE):
 		FileAccess.open(FILE,FileAccess.WRITE).store_string(JSON.stringify(record,"  "))

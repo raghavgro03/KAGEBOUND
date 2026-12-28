@@ -217,7 +217,6 @@ for j in range(6):
     lump(x+.12,y+.04,h*.91,.165,.18,h*.119,'aca5a1',5)
 finish('Ridge')
 for i in range(10):
-    y=i*.27
     beam((0,0,0),(0,0,1.18),.178,'73924a',.154,8)
     beam((0,0,.91),(0,0,1),.206,'485a27',.192,8)
     for a in [-1,1]:
@@ -225,5 +224,61 @@ for i in range(10):
     V[:]=[(v[0],v[1],v[2]+1.18) for v in V]
 V[:]=[(x,y,z-1.18) for x,y,z in V]
 finish('Bamboo')
+
+# Regional landmarks and botanical silhouettes.
+for i in range(48):
+    def ring(j):
+        a=j*pi/24
+        return (cos(a),0,sin(a))
+    beam(ring(i),ring(i+1),.05,brass)
+    if i%4==0:
+        beam(ring(i),Vector(ring(i))*1.22,.063,red,.005)
+finish('Halo')
+bronze='826344'
+beam((0,0,0),(0,0,2.25),1.46,bronze,1.12,24)
+beam((0,0,2.25),(0,0,2.68),1.12,bronze,.49,24)
+for z,w in [(0,1.64),(.21,1.49),(.49,1.43),(1.51,1.27),(2.18,1.19)]:
+    beam((0,0,z),(0,0,z+.086),w,brass,n=24)
+for j in range(16):
+    a=j*pi/8
+    for i in range(3):
+        lump(1.18*cos(a),1.18*sin(a),1.68+.17*i,.104,.104,.107,brass,4)
+beam((0,0,2.6),(0,0,3.8),.24,dark)
+finish('Bell')
+for i in range(9):
+    a=i*2.4
+    x,y=.68*cos(a),.92*sin(a)
+    h=10 if i==0 else r(4.4,8.9)
+    beam((x*.5,y*.6,0),(x,y,h*.81),.49,'71a6cd',.34)
+    beam((x,y,h*.81),(x*1.14,y*1.12,h),.34,'d7fbff',.003)
+finish('Ice')
+for i in range(14):
+    a=i*2.4
+    x,y=2.15*cos(a),1.84*sin(a)
+    for j in range(6+i%5):
+        lump(x+.07*sin(j),y,4.84-j*.31,.24,.27,.39,'cb88ec',4)
+finish('Wisteria')
+for i in range(6):
+    h=3.7-.43*i
+    a=i*2.4
+    beam((.11*cos(a),.11*sin(a),h),(.34*cos(a),.34*sin(a),h+1.55),1.54-i*.14,'384d36',.04,9)
+beam((0,0,0),(0,0,4.5),.24,wood,.08)
+finish('Fir')
+for i in range(9):
+    x,y=r(-1.8,1.8),r(-1.8,1.8)
+    beam((x,y,r(-4,-1)),(x,y,0),.02,'675463',1.52,7)
+lump(0,0,0,3,3,.55,'798042')
+for x in (-1.55,1.55):
+    beam((x,0,.15),(x,0,3.96),.26,brass)
+box(0,0,3.87,4.54,.54,.31,stone)
+finish('Isle')
+for i in range(8):
+    x=i*1.32-4.62
+    z=5.54+x*x*.047
+    beam((x-.66,0,5.54+(x-.66)**2*.047),(x+.66,0,5.54+(x+.66)**2*.047),.027,dark)
+    beam((x,0,z),(x,0,z-.41),.024,brass)
+    lump(x,0,z-.61,.25,.25,.39,'ed4222')
+    beam((x,0,z-.99),(x,0,z-1.28),.063,brass,.019)
+finish('String')
 
 bpy.ops.export_scene.gltf(filepath=os.path.abspath('assets/world/cedar.glb'),export_format='GLB',export_materials='NONE',export_vertex_color='ACTIVE')

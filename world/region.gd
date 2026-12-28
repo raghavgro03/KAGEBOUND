@@ -130,15 +130,15 @@ func build(id, tint, boss):
 		if abs(z)<5 or abs(z+19)<5 or (abs(x)<24 and z>-16 and z<23):
 			continue
 		if index==2:
-			block(Vector3(x,6,z),Vector3(.35,12,.35),"77a24a",true,.44)
-			for y in [3,6,9]:
-				block(Vector3(x,y,z),Vector3(.46,.2,.46),"36462c")
+			solid(Vector3(x,6,z),Vector3(.35,12,.35))
+			scenery.put("Bamboo",Vector3(x,0,z),Vector3.ONE,x)
 		else:
 			tree(x,z,tint)
 	foothills()
 	perimeter()
 	details(tint)
 	landmarks(tint)
+	scenery.regional(id,false)
 	scenery.flush()
 	navigation_mesh = NavigationMesh.new()
 	navigation_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
@@ -220,8 +220,6 @@ func landmarks(tint):
 	match index:
 		1:
 			house(13,10)
-			block(Vector3(0,4,-31),Vector3(3,3,3),"bb874a",false,.32)
-			block(Vector3(0,2.6,-31),Vector3(3.4,.35,3.4),"f3be67",false,.5)
 			marker("place","Riverbend",Vector3(12,0,5))
 			house(21,10)
 			villager("healer","Riverbend herbalist",14,5)
@@ -231,9 +229,8 @@ func landmarks(tint):
 		3:
 			for x in [-12,12]:
 				for z in range(6,23,4):
-					var mirror = block(Vector3(x,5,z),Vector3(2,10,3),"acdfff",true)
-					mirror.material_override.metallic = .55
-					mirror.material_override.roughness = .12
+					solid(Vector3(x,5,z),Vector3(2,10,3))
+					scenery.put("Ice",Vector3(x,0,z))
 		4:
 			marker("place","Pinewatch",Vector3(10,0,3))
 			for x in [-12,12]:
@@ -245,12 +242,7 @@ func landmarks(tint):
 			for i in 14:
 				var x = rng.randf_range(10,22)
 				tree(x,10+i,tint)
-				block(Vector3(x,4,8+i),Vector3(.5,6,.5),"bc78da",false,.2)
-		6:
-			for i in 7:
-				var p = Vector3(-18+i*6,10+sin(i)*4,15)
-				block(p,Vector3(6,5,6),"827369",false,.83)
-				block(p+Vector3.UP*5,Vector3(2,5,2),"e7ce92")
+				scenery.put("Wisteria",Vector3(x,0,10+i),Vector3.ONE,i)
 		7:
 			for x in [11,20]:
 				for i in 4:
