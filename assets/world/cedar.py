@@ -49,7 +49,18 @@ def lump(x,y,z,w,d,h,c,n=8):
     face(list(range(k,k+n))[::-1],c)
     face(list(range(k+3*n,k+4*n)),c)
 
+extent = {}
+pairs = {'RoofFar':'Roof','CedarFar':'Cedar','Distant':'Spray','BarkFar':'Bark'}
+
 def finish(name):
+    # Fit each silhouette to the same local box to avoid culling gaps.
+    limits = [(min(axis),max(axis)) for axis in zip(*V)]
+    extent[name] = limits
+    if name in pairs:
+        target = extent[pairs[name]]
+        for k,point in enumerate(V):
+            V[k] = tuple(a+(v-lo)*(b-a)/(hi-lo)
+                         for v,(lo,hi),(a,b) in zip(point,limits,target))
     m=bpy.data.meshes.new(name)
     m.from_pydata(V,[],F)
     col=m.color_attributes.new(name='Color',type='BYTE_COLOR',domain='CORNER')
@@ -64,53 +75,79 @@ def finish(name):
     print(name,len(V),len(F))
     V.clear();F.clear();C.clear()
 
-# Masonry, boarded side walls and recessed lattice windows
+def panel(corners, color, tone=1):
+    start=len(V)
+    V.extend(corners)
+    face(list(range(start,start+len(corners))),color,tone)
+
+def facade(s,x,z,w,h,c,offset=2.54):
+    panel([(x+i*w,s*offset,z+j*h) for i,j in [(-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5)]],c)
+
+# Posts sit on individual stone shoes. Use facing strips for thin kumiko,
+# keeping deep profiles on the load-bearing sill and exposed tie ends.
 for far in (False,True):
     box(0,0,1.55,5.92,4.9,2.94,'b38764')
     for s in (-1,1):
-        for i in range(10):
-            box(-2.7+i*.6,s*2.46,.21,.585,.26,r(.38,.46),stone)
+        if far:
+            box(0,s*2.46,.21,6,.26,.42,stone)
+        else:
+            for i in range(10):
+                box(-2.7+i*.6,s*2.46,.21,.585,.26,r(.38,.46),stone)
         for i in range(6):
             x=i-2.5
-            box(x,s*2.47,1.78,.91,.06,1.59,'f3ba70' if i not in (2,3) else pine)
-            if not far:
-                for j in range(5):
-                    box(x-.4+.2*j,s*2.52,1.78,.025,.04,1.6,dark)
-                for j in range(8):
-                    box(x,s*2.53,1.04+j*.21,.94,.04,.026,dark)
+            facade(s,x,1.78,.94,1.59,'e4b16e' if i not in (2,3) else pine,2.5)
+            for j in range(1 if far else 5):
+                facade(s,x if far else x-.4+.2*j,1.78,.028,1.6,dark,2.52)
+            for j in range(2 if far else 8):
+                facade(s,x,1.27+j*(.87 if far else .18),.94,.026,dark,2.53)
         for i in range(7):
             x=i-3
             box(x,s*2.54,1.71,.13,.19,2.8,dark)
-            box(x,s*2.7,2.92,.21,.78,.23,wood)
             if not far:
+                box(x,s*2.7,2.92,.21,.78,.23,wood)
                 beam((x,s*2.54,2.47),(x,s*3,2.96),.089,wood,n=4)
+                box(x,s*2.78,2.82,.42,.4,.095,pine)
+                facade(s,x,2.91,.128,.12,'ce8a4b',3.095)
+                facade(s,x,2.91,.055,.054,dark,3.099)
         for z in (.48,.93,2.62,3):
             box(0,s*2.53,z,6.47,.22,.15,wood)
             box(s*3,0,z,.17,5.2,.16,dark)
-        for i in range(10 if far else 36):
-            d=5/(10 if far else 36)
-            box(s*2.99,-2.5+(i+.5)*d,1.64,.09,d*.98,2.89,random.choice([wood,dark,pine]))
+        for i in range(12 if far else 36):
+            d=5/(12 if far else 36)
+            y=-2.5+(i+.5)*d
+            panel([(s*3.04,y+j*d,.21+z) for j,z in [(-.5,0),(.5,0),(.5,2.87),(-.5,2.87)]],wood,r(.57,1.22))
         for i in range(3):
             box(0,s*(2.67+i*.29),.31-i*.12,2.4,.31,.18,stone)
     finish('CedarFar' if far else 'Cedar')
-    for s in [-1,1]:
-        count=10 if far else 36
+
+    # Continuous fluted sheets with swept corners. Only the fascia, ridge
+    # and verge need solid profiles. All meshes share the house origin.
+    for s in (-1,1):
+        count=12 if far else 64
+        rows=3 if far else 6
+        def roof(i,t,drop=0):
+            u=2*i/count-1
+            flute=.062*(i%2) if not far else 0
+            return (u*(3.38+.39*t),s*3.42*t,4.65-2.48*t+.97*t*t+(.16+.49*t)*u**6+flute-drop)
         for i in range(count):
-            x=(i+.5)*7.5/count-3.75
-            def roof(t):
-                return (x,s*t*3.35,4.62-2.14*t+.61*t*t+.48*(x/3.75)**6*t)
-            for j in range(4):
-                a,b=roof(j/4),roof((j+1)/4)
-                beam(a,b,.54 if far else .151,tile,n=4,depth=.24 if far else .68)
-                if not far:
-                    beam((a[0],a[1],a[2]+.073),(b[0],b[1],b[2]+.073),.047,'505b65')
-            if not far:
-                beam(roof(.95),roof(1.02),.093,dark)
-                beam(roof(1.021),roof(1.025),.047,brass)
-        beam((0,0,4.69),(s*3.88,0,4.81),.17,tile)
+            for j in range(rows):
+                panel([roof(i+a,(j+b)/rows) for a,b in [(0,0),(1,0),(1,1),(0,1)]],
+                      '3d4856' if i%2 else tile,.81+.04*j)
+            panel([roof(i,1),roof(i+1,1),roof(i+1,1,.19),roof(i,1,.19)],dark)
+            if not far and i%2:
+                x,y,z=roof(i,1)
+                beam((x,y,z-.083),(x,y+s*.045,z-.083),.068,'69717b',n=6)
+        for edge in [0,count]:
+            for j in range(rows):
+                beam(roof(edge,j/rows),roof(edge,(j+1)/rows),.098,tile,n=5)
+        beam((0,0,4.72),(s*3.75,0,4.99),.17,tile)
+        beam((s*3.58,0,4.98),(s*3.86,0,5.31),.125,brass,.03)
     finish('RoofFar' if far else 'Roof')
 
 for x in (-3,3):
+    for side in (-1,1):
+        beam((x,0,4.34),(x+side*.67,0,4.97),.095,wood,n=4)
+        beam((x,side*.17,4.02),(x,side*.28,4.02),.11,brass,n=8)
     beam((x,0,0),(x,0,5.19),.26,red,.22,16)
     for z,w,h,c in [(0,.36,.84,dark),(.83,.31,.09,brass),(3.8,.27,.08,dark),(4.72,.34,.15,wood)]:
         beam((x,0,z),(x,0,z+h),w,c,n=12)
@@ -154,36 +191,46 @@ for x in (-3,3):
         box(x,y,.66,.26,.26,1.32,dark)
         lump(x,y,1.36,.149,.149,.19,brass)
 finish('Deck')
-for i in range(9):
-    a=i*2.4
-    beam((0,0,.57),(1.3*cos(a),1.3*sin(a),.01),.23,dark,.03)
-for j in range(6):
-    def trunk(t):return (.23*sin(t),.1*t,t*.84)
-    beam(trunk(j),trunk(j+1),.41-j*.045,dark,.365-j*.045,13)
-    for i in range(7):
-        a=i*2*pi/7
-        beam(Vector(trunk(j))+Vector((cos(a),sin(a),0))*(.397-j*.045),Vector(trunk(j+1))+Vector((cos(a),sin(a),0))*(.352-j*.045),.023,wood,.014,4)
+# Shared branch scaffold and crown lobes. The distant canopy drops leaf
+# cards, while keeping every primary mass at the same height and azimuth.
 tips=[]
+forks=[]
+def trunk(t):
+    return (.23*sin(t),.1*t,t*.84)
 for i in range(12):
     a=i*2.4
     base=trunk(3+i%3)
     elbow=(1.34*cos(a),1.34*sin(a),base[2]+1)
-    beam(base,elbow,.15,dark,.083)
+    ends=[]
     for s in (-1,1):
-        tip=(2.31*cos(a+s*.32),2.31*sin(a+s*.32),elbow[2]+r(.65,1.65))
-        tips.append(tip)
-        beam(elbow,tip,.09,dark,.019)
-finish('Bark')
-for low in [False,True]:
-    for x,y,z in tips[::2 if low else 1]:
-        lump(x,y,z,1.35,1.17,.79,'ebebeb',5)
+        t=a+s*.32
+        ends.append((2.31*cos(t),2.31*sin(t),elbow[2]+r(.65,1.65)))
+    forks.append((base,elbow,ends))
+    tips.extend(ends)
+for low in (False,True):
+    if not low:
+        for i in range(8):
+            a=i*2.4
+            beam((0,0,.57),(1.3*cos(a),1.3*sin(a),.01),.23,dark,.03,4)
+    for j in range(6):
+        beam(trunk(j),trunk(j+1),.41-j*.045,dark,.365-j*.045,5 if low else 9)
+    for base,elbow,ends in forks:
+        beam(base,elbow,.15,dark,.083,4)
+        for tip in ends[:1 if low else 2]:
+            beam(elbow,tip,.09,dark,.019,3)
+    finish('BarkFar' if low else 'Bark')
+    for i,(x,y,z) in enumerate(tips):
+        # Five-sided upper and lower boughs with shared rim.
+        rim=[(x+1.42*cos(i+j*pi*.4),y+1.29*sin(i+j*pi*.4),z+.18*sin(4*i+j)) for j in range(5)]
+        for j,p in enumerate(rim):
+            q=rim[(j+1)%5]
+            panel([p,q,(x+.14,y,z+.94)],'fff7eb',.84+.12*cos(i+j))
+            panel([q,p,(x-.17,y,z-.78)],'c0bcc2',.72)
         if not low:
-            for j in range(25):
+            for j in range(14):
                 t=r(0,2*pi)
-                u=x+r(.73,1.61)*cos(t);v=y+r(.8,1.5)*sin(t);h=z+r(-.74,.89)
-                k=len(V)
-                V.extend([(u-.23,v,h),(u,v-.21,h+.18),(u+.24,v,h+.08),(u,v+.18,h-.087)])
-                face([k,k+1,k+2,k+3],'ffffff',r(.56,1))
+                u=x+r(.87,1.57)*cos(t);v=y+r(.84,1.49)*sin(t);h=z+r(-.68,.65)
+                panel([(u-.23,v,h),(u,v-.21,h+.18),(u+.24,v,h+.08),(u,v+.18,h-.087)],'ffffff',r(.62,1))
     finish('Distant' if low else 'Spray')
 for i in range(28):
     a=r(0,6.28);x=r(-.5,.5);y=r(-.5,.5)
@@ -193,6 +240,10 @@ for i in range(3):
     x=r(-.55,.55);y=r(-.44,.44);h=r(.3,.85)
     lump(x,y,0,.62,.67,h,'565461')
     lump(x,y,h*.71,.47,.47,h*.3,'687543')
+    for i in range(7):
+        a=i*2.4
+        u=x+.39*sin(a);v=y+.39*cos(a)
+        panel([(u-.11,v,h*.7),(u+.09,v,h*.73),(u+.14*sin(a),v+.14*cos(a),h*r(.13,.48))],'8a963e',r(.55,.95))
 finish('Crag')
 for i in range(27):
     x=i*.22-2.86

@@ -62,7 +62,10 @@ This is a compact exploration prototype. The elevated ruins are scenery above a 
 See [the baseline](BASELINE.md) for surveyed coordinates. Grid dressing is
 automatic. To opt into the graphics team's terrain, water and foliage wind
 materials, set `world.surfaces = gfx.surfaces` before adding the manager.
-The dictionary accepts terrain, water and foliage independently.
+The dictionary accepts terrain, water, foliage (ground cover) and canopy
+(tree crowns, firs and wisteria) independently. A material keyed by the
+exact near piece name, e.g. Roof or Bark, overrides both resolutions. Keep
+vertex colors enabled to retain grain tint and seasonal colors.
 An explicit terrain_material wins. Standalone uses StandardMaterial3D,
 vertex colors and local grain. It has static leaves and water. No graphics
 manager or shader files are required.
@@ -84,23 +87,39 @@ input, save or quest state. Production world.gd has not been wired here.
 The interface was checked against dev/testing d9aaaf7b as a read-only reference.
 The runnable adapter tests use this branch's world.tscn.
 
+## Cedar adapter mapping for the integration owner
+
+Read-only reference dev/testing at f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6.
+The host still owns integration/cedar/dress.gd, presentation.gd and journey.gd.
+
+| Source on dev/world | Host target | Host action |
+| --- | --- | --- |
+| assets/world/cedar.glb | integration/cedar/cedar.glb | Ship as raw GLB alongside the new batcher. BarkFar is new. |
+| world/scenery.gd | integration/cedar/scenery.gd | Retarget the GLB path to res://integration/cedar/cedar.glb. |
+| world/campaign_art.gd | integration/cedar/campaign_art.gd | Existing logic matches. Retain host preload of res://integration/cedar/scenery.gd. |
+| world/region.gd | Host dress.tile | Reference only. Use the host's conversion on original grid geometry or native dressing here, never both. |
+
+Continue invoking dress.road(game, region, id) on the eight batched stages
+before recoloring shared paving materials. In exploration, pass gfx.surfaces
+to dress.tile. The same plant, home, put, regional and flush entry points
+are retained. No save or coordinate conversion is required.
+
+SceneTree metadata cedar_detail and group cedar_quality.apply_detail(level)
+match the testing account. Levels 0–3 switch at 11, 15, 19 and 25 m and
+end at 48, 60, 78 and 90 m. Ridge persists to 90 m. Level 0 always uses
+far buildings. Scatter ends at the split. Default level 2 uses 12 m cells
+for paired pieces and 26 m for other props. cedar_cell metadata overrides
+the paired cell size before creation for profiling. Material overrides are
+resolved when batches are emitted.
+
 ## Runtime budget and visual checks
 
-- cedar.glb is 3,884,500 bytes with 26 shared meshes and 47,176 source triangles.
-  The GLB is parsed once per process. MultiMeshes group instances in 26 m cells.
-  At 42 m, foliage, cedar walls and roofs swap meshes. Scatter ends at 38 m
-  and remaining batches at 92 m. The distances refer to group bounds.
-- Collision and main landmarks build synchronously. Secondary rocks, track
-  marks and grass are added over frames, targeting 750 microseconds per tile
-  per frame, checked between batches. A single batch can exceed that target.
-- One 800×450 Godot 4.8 GL Compatibility run with Mesa llvmpipe measured
-  285 ms to add the standalone scene, 3.9–11.8 ms per subsequent center
-  stream call and up to 0.77 ms per deferred slice. These measurements
-  exclude asynchronous navigation completion. Ten views reported 155–292
-  draw calls and 526,932–809,232 rendered primitives including passes.
-  Camera placement through frame_post_draw took 150–508 ms on this software
-  renderer. This includes scheduling and rendering. Hardware GPU frame
-  time and exported builds have not been measured.
+The 2,784,472-byte kit has 27 modules and 33,345 source triangles. See the
+[1080p measurements and commands](../tests/world/PROFILING.md). The
+graphics runs used Mesa llvmpipe. The 16.67 ms budget remains unverified
+on hardware. The paired screenshots named cedar-v are comparisons against
+492eea5. The other views below document the earlier rollout.
+
 - [Paired views](../tests/world/views) show original on the left, updated on
   the right. File names are region ID and view index. View 0 looks north from
   local (0,1.7,8), Forest view 1 looks toward the falls. campaign.jpg uses

@@ -26,3 +26,16 @@ The seed is fixed. Export names are runtime keys. Keep object transforms at
 identity and vertex colors enabled. Blender converts its Z-up space to glTF
 Y-up, with the house frontage facing Godot +Z. One Blender unit is one meter.
 The existing pavilion.py and pavilion.glb are unchanged.
+
+The optimized kit uses continuous tile sheets, faceted branch collars,
+recessed shoji strips, exposed tie ends, trailing moss and low verge clusters.
+All are authored here and covered by the same redistribution terms above.
+LOD pairs use identical local origins and equal fitted bounding boxes.
+Rebuild both halves together. Triangle counts are for exported indexed meshes.
+
+| Near | Triangles | Far | Triangles |
+| --- | ---: | --- | ---: |
+| Roof | 3536 | RoofFar | 464 |
+| Cedar | 1724 | CedarFar | 612 |
+| Bark | 624 | BarkFar | 336 |
+| Spray | 912 | Distant | 240 |
