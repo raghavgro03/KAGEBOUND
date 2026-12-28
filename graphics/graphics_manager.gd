@@ -12,11 +12,17 @@ var sun: DirectionalLight3D
 var elapsed := 0.0
 
 func bind(camera: Camera3D, key: DirectionalLight3D) -> void:
+	if cinematic:
+		if is_instance_valid(view):
+			cinematic.focus(view, 0.0, false)
+		cinematic = null
+		env = Environment.new()
 	sun = key
 	view = camera
 	if rain == null:
 		rain = precipitation(true)
 		petals = precipitation(false)
+		last_speed = -1.0
 	clouds.shader = preload("res://shaders/clouds.gdshader")
 	env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -210,6 +216,9 @@ func set_focus(metres: float, enabled := true) -> bool:
 
 var wind_direction := Vector2(1,0)
 var wind_strength := 0.75
+var last_speed := -1.0
+var last_direction := Vector2.ZERO
+var last_storm := -1.0
 var crowns: Array[WeakRef] = []
 
 func set_wind(direction_xz: Vector2, strength: float) -> void:
@@ -218,6 +227,11 @@ func set_wind(direction_xz: Vector2, strength: float) -> void:
 	apply_wind()
 
 func apply_wind() -> void:
+	if last_speed == wind_strength and last_direction == wind_direction and last_storm == weather:
+		return
+	last_speed = wind_strength
+	last_direction = wind_direction
+	last_storm = weather
 	var speed := minf(2, wind_strength * (1 + weather))
 	for mat in [surfaces.water, surfaces.foliage]:
 		set_air(mat, speed)
@@ -243,6 +257,7 @@ func tree_material(tint: Color, texture: Texture2D = null) -> ShaderMaterial:
 	if texture:
 		mat.set_shader_parameter("leaves",texture)
 	crowns.append(weakref(mat))
+	last_speed = -1.0
 	set_air(mat,minf(2,wind_strength*(1+weather)))
 	return mat
 

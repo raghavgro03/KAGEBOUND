@@ -4,6 +4,7 @@ var game
 var gfx
 var combined := "--combined" in OS.get_cmdline_user_args()
 var testing := "--measure" in OS.get_cmdline_user_args()
+var tour := "--tour" in OS.get_cmdline_user_args()
 var region := -1
 var renderer := RenderingServer.get_current_rendering_method()
 
@@ -45,6 +46,8 @@ func _ready():
 		gfx.ground_contact(game.hero)
 	if testing:
 		await measure()
+	elif tour and combined:
+		await check_regions()
 
 func _process(_dt):
 	if gfx and gfx.cinematic:
@@ -123,3 +126,33 @@ func dress_crowns(id, tile):
 		if node is MeshInstance3D and node.mesh is CylinderMesh and node.scale.is_equal_approx(Vector3(4,2.4,4)):
 			node.material_override = canopy
 			node.extra_cull_margin = .7
+
+func check_regions():
+	for id in [8,7,6,5,4,3,2,1,0]:
+		game.player.position = game.center(id)+Vector3(0,.1,9)
+		game.player.velocity = Vector3.ZERO
+		game.stream(game.player.position)
+		for i in 8:
+			await get_tree().physics_frame
+		await capture("region%d"%id)
+		assert(gfx.cinematic.region == id)
+	game.player.position = game.center(0)+Vector3(0,.05,-29)
+	for i in 4:
+		await get_tree().physics_frame
+	game.command(KEY_E)
+	assert(game.fight)
+	game.fight.damage.connect(func(source,victim,amount):
+		if amount > 0:
+			gfx.sparks(victim.body.global_position+Vector3.UP,
+				victim.body.global_position-source.body.global_position)
+	)
+	for i in 600:
+		await get_tree().physics_frame
+		if game.enemy and not game.enemy.zones.is_empty():
+			game.process_mode = Node.PROCESS_MODE_DISABLED
+			await capture("warning")
+			print("PASS region tour and live warning")
+			get_tree().quit()
+			return
+	push_error("No telegraph captured")
+	get_tree().quit(1)

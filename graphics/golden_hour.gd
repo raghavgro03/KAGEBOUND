@@ -13,10 +13,9 @@ var last_region := -1
 func install(gfx) -> void:
 	previous = gfx.view.attributes
 	sky_material.shader = preload("res://shaders/forest_sky.gdshader")
-	sky_material.set_shader_parameter("panorama", preload("res://assets/graphics/forest_slope_1k.hdr"))
+	sky_material.set_shader_parameter("panorama", load("res://assets/graphics/forest_slope_1k.hdr"))
 	sky_material.set_shader_parameter("azimuth", AZIMUTH)
 	var env: Environment = gfx.env
-	env.sky = Sky.new()
 	env.sky.sky_material = sky_material
 	env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
