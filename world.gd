@@ -1,6 +1,6 @@
 extends Node3D
-var cam=Camera3D.new()
-var ui=CanvasLayer.new()
+@onready var cam=Camera3D.new()
+@onready var ui=CanvasLayer.new()
 var hero
 var foes=[]
 var yaw=0.0
@@ -339,6 +339,7 @@ func label(x,y,txt,n):
 func _ready():
  testing="--test" in OS.get_cmdline_user_args()
  var args=OS.get_cmdline_user_args()
+ if "--journey-capture" in args or "--journey-test" in args: call_deferred("key",KEY_J)
  auto_run="--benchmark" in args or "--capture" in args or "--controls" in args
  muted=get_tree().get_meta("muted",false)
  if "--road" in args or auto_run: file="user://road_check.txt"
@@ -382,7 +383,7 @@ func _ready():
  panel.color=Color("171426")
  panel.position=Vector2(0,277)
  panel.size=Vector2(550,307)
- info=label(40,302,"K A G E B O U N D    /    "+str(stage)+" seals\n"+zones[stage]+"  -  "+names_list[stage]+"\n\nEnter   Play       G   Art       M   Map\nEsc   Exit",22)
+ info=label(40,302,"K A G E B O U N D    /    "+str(stage)+" seals\n"+zones[stage]+"  -  "+names_list[stage]+"\n\nJ   Open world   /   Eight heroes\nEnter   Road trials     G   Art     M   Map\nEsc   Exit",22)
  info.reparent(menu)
  equip(get_tree().get_meta("chosen",0))
  update_cam()
@@ -573,6 +574,9 @@ func show_page():
  caption.text="   %02d / 32     Left / Right   Browse      Esc   Close"%(page+1)
 func _input(ev):
  if ev is InputEventKey and ev.pressed and not ev.echo:
+  if state=="title" and ev.keycode==KEY_J and not gallery:
+   get_tree().change_scene_to_file("res://journey.tscn")
+   return
   if gallery:
    if ev.keycode in [KEY_ESCAPE,KEY_G,KEY_M]:
     gallery=false

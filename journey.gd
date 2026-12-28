@@ -1,0 +1,349 @@
+extends "res://world/world_manager.gd"
+
+const Combat = preload("res://combat/combat_manager.gd")
+const Legacy = preload("res://world.gd")
+var gfx = preload("res://graphics/graphics_manager.gd").new()
+var selected=0
+var guardian
+var champion = preload("res://animations/animation_manager.gd").new()
+var fight
+var hero
+var enemy
+var arena_center: Vector3
+var form = ""
+var yaw = 0.0
+var pitch = .22
+var zoom = 5.0
+var marker = ImmediateMesh.new()
+var ink = StandardMaterial3D.new()
+var testing = "--journey-test" in OS.get_cmdline_user_args()
+var capturing = "--journey-capture" in OS.get_cmdline_user_args()
+var grace = 0
+var sound = AudioStreamPlayer.new()
+var samples = []
+var muted = false
+
+func _ready():
+	terrain_material = gfx.surfaces.terrain
+	region_loaded.connect(dress_region)
+	super()
+	add_child(gfx)
+	gfx.bind(camera,find_children("*","DirectionalLight3D",true,false)[0])
+	gfx.day_seconds = 0
+	camera.top_level = true
+	camera.fov = 60
+	camera.near = .08
+	player.add_child(champion)
+	champion.rotation.y = PI
+	if not champion.equip("Ren",true):
+		push_error("Ren requires Godot asset import")
+		return
+	var factory = Legacy.new()
+	factory.contact_shadow(player)
+	for i in 4: samples.append(factory.make_sound(i))
+	factory.free()
+	add_child(sound)
+	var rings = MeshInstance3D.new()
+	rings.mesh = marker
+	rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rings)
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.vertex_color_use_as_albedo = true
+	grace = Time.get_ticks_msec()+220
+	if testing or capturing:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		call_deferred("verify")
+	orbit()
+
+func dress_region(id,tile):
+	for node in tile.get_children():
+		if node is MeshInstance3D and node.material_override==tile.palette.get("468a99"):
+			var plane=PlaneMesh.new()
+			plane.size=Vector2(80,6)
+			plane.subdivide_width=64
+			plane.subdivide_depth=6
+			node.mesh=plane
+			node.material_override=gfx.surfaces.water
+	var rng=RandomNumberGenerator.new()
+	rng.seed=840+id
+	for side in [-1,1]:
+		var points:Array[Transform3D]=[]
+		for i in 280:
+			var z=rng.randf_range(-15,26)
+			if abs(z)<2.7: continue
+			var pos=Vector3(side*rng.randf_range(2.65,5.8),0,z)
+			points.append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU),pos))
+		tile.add_child(gfx.grass_patch(points))
+
+func play_sound(index):
+	if muted or DisplayServer.get_name()=="headless": return
+	sound.stream = samples[index]
+	sound.play()
+
+func orbit():
+	var aim = player.position+Vector3.UP*1.42
+	var elevation=maxf(pitch,.33) if fight else pitch
+	var offset = Vector3(0,sin(elevation),cos(elevation)).rotated(Vector3.UP,yaw)*zoom
+	if fight:
+		aim+=Vector3.RIGHT.rotated(Vector3.UP,yaw)*.55
+	var ray = PhysicsRayQueryParameters3D.create(aim,aim+offset,1,[player.get_rid()])
+	var hit = get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit: offset = offset.normalized()*maxf(.25,aim.distance_to(hit.position)-.25)
+	champion.visible = offset.length()>1.15
+	camera.position = aim+offset
+	camera.look_at(aim)
+
+func direction():
+	return Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,yaw)
+
+func _input(event):
+	if not player: return
+	if event is InputEventMouseMotion and not testing and not capturing and Time.get_ticks_msec()>grace:
+		if not panel.visible:
+			if not fight or not hero.target: yaw -= event.screen_relative.x*.0026
+			pitch = clampf(pitch+event.screen_relative.y*.0026,.04,.8)
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP: zoom=maxf(2.8,zoom-.45)
+		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: zoom=minf(7,zoom+.45)
+		if fight and event.button_index in [1,2]:
+			fight.act(hero,"light" if event.button_index==1 else "heavy")
+	if not event is InputEventKey or event.echo: return
+	if fight and event.keycode==KEY_F:
+		fight.act(hero,"block" if event.pressed else "release")
+	if not event.pressed: return
+	match event.keycode:
+		KEY_ESCAPE:
+			if panel.visible: panel.hide()
+			elif fight: end_duel(false)
+			else:
+				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				get_tree().change_scene_to_file("res://world.tscn")
+			return
+		KEY_F2:
+			gfx.set_quality((int(gfx.quality)+1)%4)
+			notify("Graphics   "+["Low","Medium","High","Ultra"][gfx.quality])
+			return
+		KEY_F3:
+			muted = not muted
+			return
+	if fight:
+		match event.keycode:
+			KEY_SPACE: fight.act(hero,"dodge",direction())
+			KEY_Q: fight.act(hero,"skill")
+			KEY_R: fight.act(hero,"ultimate")
+			KEY_C: fight.act(hero,"counter")
+			KEY_L: fight.switch_target(hero,0 if hero.target else 1)
+		return
+	command(event.keycode)
+
+func command(key):
+	if fight: return
+	if not panel.visible and key>=KEY_1 and key<=KEY_8 and not is_instance_valid(focus):
+		var index=key-KEY_1
+		if champion.equip(champion.ROSTER[index],gfx.quality<2):
+			selected=index
+			notify(champion.ROSTER[index]+"   /   "+Combat.Elements.NAMES[champion.ROSTER[index]])
+		return
+	if key==KEY_E and not panel.visible:
+		var point=nearby()
+		if point and point.get_meta("kind")=="boss":
+			var id=point.get_meta("region")
+			if id==8 or id!=journey.data.stage:
+				notify("The seal is silent.")
+			else:
+				start_duel(id,point.global_position)
+			return
+	super(key)
+
+func start_duel(id,location):
+	focus=null
+	journal=false
+	arena_center=location
+	player.position=location+Vector3(0,.11,3)
+	player.velocity=Vector3.ZERO
+	player.rotation.y=0
+	champion.rotation.y=PI
+	yaw=0
+	fight=Combat.new()
+	add_child(fight)
+	fight.set_physics_process(false)
+	hero=fight.attach(player,champion.ROSTER[selected])
+	hero.hp=journey.data.hp
+	var body=Node3D.new()
+	fight.add_child(body)
+	body.position=location+Vector3(0,.11,-1)
+	body.scale=Vector3.ONE*1.25
+	guardian=preload("res://animations/animation_manager.gd").new()
+	body.add_child(guardian)
+	guardian.rotation.y=PI
+	guardian.equip(BOSSES[id],gfx.quality<2)
+	var factory=Legacy.new()
+	factory.contact_shadow(body)
+	factory.free()
+	fight.boss_phase_changed.connect(phase_change)
+	fight.animation_requested.connect(animate)
+	fight.visual_effect.connect(effect)
+	enemy=fight.enemy(body,BOSSES[id],[],1.0,240+20*id)
+	fight.switch_target(hero)
+	champion.play("Draw")
+	guardian.play("Draw")
+
+func phase_change(actor,phase,title):
+	form=title
+	if phase>1:
+		actor.body.scale*=1.12
+		gfx.transform_boss(actor.body.position,Color(COLORS[journey.data.stage]))
+		play_sound(1)
+
+func animate(actor,action):
+	if actor!=hero:
+		guardian.play({"transform":"Transform","death":"Death","stagger":"Stagger"}.get(action,"Heavy"))
+		return
+	var clips={"light":"Light","heavy":"Heavy","counter":"Combo","skill":"Cast","ultimate":hero.id+"Ultimate","dodge":"RollForward","block":"Block","stagger":"Stagger","death":"Death"}
+	if action=="dodge":
+		var local=player.basis.inverse()*hero.direction
+		if absf(local.x)>absf(local.z):
+			clips.dodge="DodgeRight" if local.x>0 else "DodgeLeft"
+		elif local.z>0: clips.dodge="RollBack"
+	if clips.has(action): champion.play(clips[action])
+
+func effect(actor,event):
+	if actor==hero and event==Combat.Elements.NAMES[hero.id]:
+		gfx.burst(actor.body.position+Vector3.UP,selected)
+		play_sound(2)
+	elif event=="hit": play_sound(1)
+	elif event=="parry":
+		champion.play("PerfectParry")
+		play_sound(2)
+	elif event in ["light","heavy"]: play_sound(0)
+
+func end_duel(won):
+	if won:
+		journey.data.hp=maxi(1,ceili(hero.hp))
+		notify(journey.act("boss",journey.data.stage))
+		champion.play("Victory")
+	else:
+		journey.data.hp=50
+		warp(journey.data.checkpoint)
+		notify("Returned to the shrine.")
+		champion.play("Revive")
+	marker.clear_surfaces()
+	fight.queue_free()
+	fight=null
+	hero=null
+	enemy=null
+
+func constrain_duel():
+	for a in [hero,enemy]:
+		var off=(a.body.position-arena_center).slide(Vector3.UP).limit_length(4.9)
+		a.body.position=arena_center+off+Vector3.UP*.11
+
+func warnings():
+	marker.clear_surfaces()
+	if enemy.zones.is_empty(): return
+	marker.surface_begin(Mesh.PRIMITIVE_LINES,ink)
+	for zone in enemy.zones:
+		for r in [zone.inner,zone.outer]:
+			if r<=0: continue
+			for i in 48:
+				for j in [i,i+1]:
+					marker.surface_set_color(Color("ff5340"))
+					marker.surface_add_vertex(zone.center+Vector3.UP*.12+Vector3.RIGHT.rotated(Vector3.UP,TAU*j/48)*r)
+	marker.surface_end()
+
+func _physics_process(dt):
+	var v=direction()
+	if not fight:
+		var heading=champion.global_rotation.y
+		player.rotation.y=yaw
+		champion.global_rotation.y=heading
+		super(dt)
+		if not panel.visible:
+			hud.text+="\n"+champion.ROSTER[selected]+"    1–8 Switch    F2 Graphics    Esc Title"
+		if v.length_squared()>.01 and not panel.visible:
+			champion.global_rotation.y=atan2(v.x,v.z)
+	else:
+		tick_world(dt)
+		if hero.target:
+			var back=player.position-enemy.body.position
+			yaw=atan2(back.x,back.z)
+		elif v!=Vector3.ZERO: hero.face(player.position+v)
+		if hero.roll<=0 and hero.stun<=0:
+			hero.translate_by(v*dt*(2 if hero.guard or hero.move!="" else 5))
+		fight.advance(dt)
+		constrain_duel()
+		var moving=enemy.move=="" and enemy.body.position.distance_to(player.position)>2.0
+		var motion="Walk" if moving else "Idle"
+		if not guardian.player.is_playing() or (guardian.player.current_animation in guardian.LOOPS and guardian.player.current_animation!=motion):
+			guardian.play(motion)
+		warnings()
+		hud.text="%s   /   %s    HP %d    %s\n%s    HP %d     Stamina %d     Charge %d\nLMB / RMB Attack    F Guard    C Counter    Space Dodge    Q Skill    R Ultimate    Esc Retreat" % [enemy.id,form,enemy.hp,enemy.move,hero.id,hero.hp,hero.stamina,hero.charge]
+		if fight.finished: end_duel(hero.hp>0 and enemy.hp<=0)
+	var clip=champion.player.current_animation
+	if clip in champion.LOOPS or not champion.player.is_playing():
+		var next="Idle" if panel.visible or v==Vector3.ZERO else ("Sprint" if Input.is_key_pressed(KEY_SHIFT) and not fight else "Jog")
+		if clip!=next: champion.play(next)
+	gfx.hour=journey.data.hour
+	gfx.set_weather(.76 if current(player.position) in [1,2,7] else 0)
+	orbit()
+
+func snapshot(tag):
+	await RenderingServer.frame_post_draw
+	var img=get_viewport().get_texture().get_image()
+	var path="user://"+tag+".png"
+	if img.save_png(path)!=OK: push_error("Capture failed")
+	print(ProjectSettings.globalize_path(path))
+
+func verify():
+	for i in 12: await get_tree().physics_frame
+	assert(champion.player.has_animation("RenUltimate") and current(player.position)==8)
+	if capturing: await snapshot("hana")
+	player.position=center(0)+Vector3(0,.05,-29)
+	stream(player.position)
+	for i in 3: await get_tree().physics_frame
+	command(KEY_E)
+	assert(fight and enemy.id=="Kuroha" and journey.data.stage==0)
+	if capturing:
+		await get_tree().create_timer(.3).timeout
+		fight.act(hero,"skill")
+		await get_tree().create_timer(.28).timeout
+		await snapshot("duel")
+	end_duel(false)
+	assert(journey.data.stage==0 and current(player.position)==8)
+	if testing:
+		for id in 8:
+			command(KEY_1+id)
+			player.position=center(id)+Vector3(0,.05,-29)
+			stream(player.position)
+			# Let newly streamed static bodies sync with the physics server.
+			for i in 3: await get_tree().physics_frame
+			command(KEY_E)
+			assert(fight and enemy.id==BOSSES[id] and hero.id==champion.ROSTER[id] and guardian.player.has_animation("Transform"))
+			# Start at sword range and use only normal combat actions.
+			player.position=enemy.body.position+Vector3.BACK*1.65
+			for tick in 5400:
+				if fight.finished: break
+				var gap=enemy.body.position-player.position
+				if gap.length()>1.6 and hero.stun<=0 and hero.roll<=0:
+					hero.translate_by(gap.normalized()*(2.0 if hero.move!="" else 5.0)/60)
+				var danger=enemy.move!="" and enemy.age<enemy.startup
+				if danger and enemy.startup-enemy.age<.1:
+					fight.act(hero,"block")
+				elif hero.guard:
+					fight.act(hero,"release")
+				if enemy.ward<=0 and not hero.guard and (not danger or enemy.startup-enemy.age>.5):
+					if hero.counter>0: fight.act(hero,"counter")
+					elif hero.charge>=100: fight.act(hero,"ultimate")
+					elif hero.cooldown<=0 and hero.stamina>=52: fight.act(hero,"skill")
+					elif hero.stamina>32 and gap.length()<2.1: fight.act(hero,"light")
+				fight.advance(1.0/60)
+				constrain_duel()
+			print(hero.id," vs ",enemy.id,"   HP ",hero.hp," / ",enemy.hp,"   phase ",enemy.phase)
+			assert(fight.finished and enemy.hp==0 and hero.hp>0)
+			_physics_process(.016)
+			assert(not fight and journey.data.stage==id+1)
+			await get_tree().process_frame
+		assert(journey.data.coins==92)
+		print("JOURNEY INTEGRATION PASS")
+	for i in 10: await get_tree().physics_frame
+	get_tree().quit()

@@ -1,0 +1,7 @@
+[gd_scene format=3]
+[node name="Burst" type="CPUParticles3D"]
+emitting = false
+one_shot = true
+explosiveness = 0.92
+cast_shadow = 0
+local_coords = true

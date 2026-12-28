@@ -1,4 +1,4 @@
-KAGEBOUND   |   ECLIPSE TRIALS   |   0.4 prototype
+KAGEBOUND   |   ECLIPSE TRIALS   |   0.5 prototype
 Run ./Launch.sh with Godot 4.8. Enter starts or resumes. Esc pauses or exits.
 Use WASD and mouse look. Left click for a three-hit sequence. Space dodges.
 F parries before impact. Red is health, blue spirit, gold ultimate charge.
@@ -51,3 +51,35 @@ F3 toggles sound. These settings last for the session.
 ./Launch.sh -- --benchmark runs a short village orbit test on a graphical
 desktop. It freezes simulation and measures 60 frames after 12 warmup
 frames. This measures rendering only. It does not write campaign progress.
+
+0.5 integrated journey
+Use ./Launch.sh from a clean checkout. Godot 4.8 imports models on first
+launch. J at the title opens the new journey. Enter still opens the existing
+road trials. Each mode has its own progress. The old checkpoint is retained.
+
+Start in Hana Village. F9 loads your last open-world snapshot. F5 saves.
+WASD walks, Shift runs, mouse turns, wheel zooms. Use 1–8 to change heroes
+outside battle. E interacts. Dialogue choices and map travel take precedence
+over switching. J opens your pack. C brews a tonic, H drinks it and I equips
+Stormfang. M opens the map. Use a numbered bound shrine to fast travel.
+F2 cycles visual quality. F3 mutes effects. Esc closes the map or returns
+to the title. Save before exiting. The selected hero resets to Ren on entry.
+
+Walk west to Bell Temple and turn north to the Forest of Lost Souls. Cross
+the bridge beyond the shrine. E at Kuroha starts a duel. Clear the seals
+in order. Only winning awards a seal. Left/right mouse attacks, F blocks
+or parries, C counters, Space dodges, L toggles lock, Q casts and R spends
+full charge. Esc retreats to the checkpoint. Use F5 after winning.
+The standalone world/explore.tscn is still a separate developer sandbox.
+
+Verification after godot --headless --import
+./check-game.sh
+./tests/world/verify.sh
+godot --headless -s tests/combat/run.gd
+godot --headless --fixed-fps 60 --quit-after 300 -- --journey-test
+The integration test checks all seal transitions with automated combat inputs.
+Graphical tests require a display.
+godot --audio-driver Dummy -s tests/animations/validate.gd
+godot --resolution 800x450 tests/graphics/demo.tscn -- --bench
+./Launch.sh -- --journey-capture
+The last command saves hana.png and duel.png under Godot user data.
