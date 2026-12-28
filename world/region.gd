@@ -1,0 +1,147 @@
+extends NavigationRegion3D
+
+var palette = {}
+var terrain: Material
+var pavilion: Node3D
+var rng = RandomNumberGenerator.new()
+var index: int
+
+func material(hex):
+	if not palette.has(hex):
+		var m = StandardMaterial3D.new()
+		m.albedo_color = Color(hex)
+		m.roughness = 0.88
+		palette[hex] = m
+	return palette[hex]
+
+func solid(p, size):
+	var body = StaticBody3D.new()
+	add_child(body)
+	body.position = p
+	var shape = CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = size
+	body.add_child(shape)
+
+func block(p, size, color, collide=false, taper=-1.0):
+	var node = MeshInstance3D.new()
+	if taper < 0:
+		node.mesh = BoxMesh.new()
+		node.mesh.size = size
+	else:
+		node.mesh = CylinderMesh.new()
+		node.mesh.radial_segments = 8
+		node.mesh.top_radius = taper
+		node.mesh.bottom_radius = 0.5
+		node.mesh.height = 1
+		node.scale = size
+	node.material_override = material(color)
+	add_child(node)
+	node.position = p
+	if collide:
+		solid(p,size)
+	return node
+
+func marker(kind, title, p):
+	var point = Marker3D.new()
+	add_child(point)
+	point.position = p
+	point.set_meta("kind",kind)
+	point.set_meta("title",title)
+	point.set_meta("region",index)
+	point.add_to_group("kage_"+kind)
+	var label = Label3D.new()
+	label.text = title
+	label.position.y = 2.5
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.visibility_range_end = 18
+	label.pixel_size = 0.009
+	point.add_child(label)
+	return point
+
+func gate(z):
+	for x in [-3,3]:
+		block(Vector3(x,2.6,z),Vector3(.46,5.2,.46),"b83223",true,.45)
+		block(Vector3(x,.45,z),Vector3(.65,.9,.65),"333043")
+	for y in [4,5]:
+		block(Vector3(0,y,z),Vector3(y*1.8,.32,.45),"c13b21")
+	block(Vector3(0,5.3,z),Vector3(9.6,.34,.72),"282438")
+	block(Vector3(0,4.5,z),Vector3(.8,1,.5),"dfab53")
+
+func house(x,z,angle=0.0):
+	var model = pavilion.duplicate()
+	add_child(model)
+	model.position = Vector3(x,0,z)
+	model.rotation.y = angle
+	solid(Vector3(x,1.5,z),Vector3(5,3,6) if angle else Vector3(6,3,5))
+
+func tree(x,z,tint):
+	var h = rng.randf_range(4,8)
+	block(Vector3(x,h/2,z),Vector3(.8,h,.8),"483140",true,.29)
+	for offset in [Vector3(-1,0,0),Vector3(1,.5,.5),Vector3(0,1.8,-.5)]:
+		block(Vector3(x,h,z)+offset,Vector3(4,2.4,4),tint,false,.21)
+
+func build(id, tint, boss):
+	index = id
+	rng.seed = 721+id
+	for span in [[-31,18],[12,56]]:
+		var ground = block(Vector3(0,-1,span[0]),Vector3(80,2,span[1]),"617050",true)
+		if terrain:
+			ground.material_override = terrain
+	block(Vector3(0,-.65,-19),Vector3(80,.2,6),"468a99")
+	block(Vector3(0,.02,9),Vector3(5,.04,62),"bba084")
+	block(Vector3(0,.02,-31),Vector3(5,.04,18),"bba084")
+	block(Vector3(0,.025,0),Vector3(80,.05,5),"bba084")
+	block(Vector3(0,-.22,-19),Vector3(6,.5,6),"965235",true)
+	for x in [-3,3]:
+		block(Vector3(x,.55,-19),Vector3(.2,1.1,6),"bd3924",true)
+		for z in [-22,-19,-16]:
+			block(Vector3(x,.7,z),Vector3(.36,1.4,.36),"592734")
+	# Low banks stop the walker from falling into the water.
+	for x in [-21.5,21.5]:
+		for z in [-22,-16]:
+			block(Vector3(x,.3,z),Vector3(37,.6,.45),"66716a",true)
+	gate(-11)
+	marker("shrine","Way shrine",Vector3(3,0,-11))
+	marker("boss",boss,Vector3(0,0,-31))
+	marker("enemy","Lost ronin",Vector3(-4,0,-26))
+	for i in 54:
+		var x = rng.randf_range(7,37)*rng.randi_range(0,1)*2
+		x = rng.randf_range(7,37)*(1 if x else -1)
+		var z = rng.randf_range(-37,37)
+		if abs(z)<5 or abs(z+19)<5 or (abs(x)<24 and z>-16 and z<23):
+			continue
+		tree(x,z,tint)
+	details(tint)
+	navigation_mesh = NavigationMesh.new()
+	navigation_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	navigation_mesh.agent_radius = .5
+	navigation_mesh.agent_height = 1.75
+	navigation_mesh.agent_max_climb = .25
+	bake_navigation_mesh(true)
+
+func details(tint):
+	if index == 8:
+		for side in [-1,1]:
+			for z in [-9,7,16]:
+				house(side*11,z,side*PI/-2)
+			for z in [-6,5,13,21]:
+				tree(side*6,z,tint)
+			for z in range(-14,23,6):
+				block(Vector3(side*4,1,z),Vector3(.15,2,.15),"543443")
+				block(Vector3(side*4,2,z),Vector3(.63,.9,.63),"ff983e",false,.5)
+	if index == 0:
+		gate(19)
+		for side in [-1,1]:
+			for z in range(-12,24,5):
+				tree(side*6,z,tint)
+		house(-15,11)
+		for i in 16:
+			block(Vector3(-10+i*.23,1+sin(i),6+i*.7),Vector3(.22,.32,.22),"92fbfc",false,.3)
+		block(Vector3(18,5,-24),Vector3(10,10,4),"4c4457",true,.36)
+		block(Vector3(18,4.6,-21.7),Vector3(6,10,1),"8cdae7",true)
+		for x in [13,21]:
+			block(Vector3(x,3,12),Vector3(4,6,16),"393043",true)
+		block(Vector3(17,6,12),Vector3(13,3,17),"4a4055",true)
+		block(Vector3(17,2,20),Vector3(5,5,1),"393043",true)
+		marker("chest","Hidden cave",Vector3(17,0,17))
