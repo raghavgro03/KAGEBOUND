@@ -91,3 +91,45 @@ The generic 3D skill checker reports four centers behind the spawn camera
 on both versions. They are the 80×56 floor, 5×56 road and two rear ridges.
 Moving them would change the level. The camera, lighting and ambient checks
 were otherwise clean. The project structure checker found no errors.
+
+## Resident tile streaming
+
+Compared ae1e1e2 (before) and 9543fac (after) with the same profile.sh
+archive/import runner, Godot 4.8, 1920×1080 GL Compatibility and Mesa
+llvmpipe on the four-CPU host described above. No hardware GPU result.
+Each burst lap still makes five calls with two rendered frames per stop.
+
+| Lap | Before max stream ms | After max stream ms | Before worst frame ms | After worst frame ms | After static bytes |
+|---|---:|---:|---:|---:|---:|
+| 1 | 19.675 | 6.661 | 279.883 | 242.716 | 87838778 |
+| 2 | 18.301 | 1.797 | 290.497 | 264.535 | 87638090 |
+| 3 | 25.039 | 1.966 | 251.696 | 312.589 | 87734366 |
+| 4 | 21.993 | 2.725 | 239.141 | 271.173 | 87847246 |
+
+Three additional independent 1080p launches of bursts.gd on the same
+implementation peaked at 4.653, 3.371 and 6.737 ms for stream() across
+another 60 calls. All 80 sampled calls met 16.67 ms. This is a measured
+maximum, not a hard time guarantee. The worst complete burst frame across
+these launches was 474.955 ms. The 60 FPS rendering goal is still open.
+Normal travel uses a constant cell size. Changing the diagnostic cell
+override forces a rebuild and falls outside this travel measurement.
+
+End-of-lap-four static allocation rose from 68116269 to 87847246 bytes.
+Median headless scene setup over three unpaced survey.gd launches rose
+from 171.040 to 185.324 ms. This includes GLB loading but excludes pending
+navigation and fine scenery work. Streaming keeps all nine tile trees
+resident and activates only selected tiles. The fixed-step seam test
+retained 2668 descendants on each of four laps. The separate cache.gd
+checks real floor ray hits, disabled tiles, group membership, reactivation
+paths, NPC and pickup state, save restoration and teardown.
+
+| Cell m | Median ms before / after | p95 ms before / after | Worst ms before / after | Mean calls | Peak visible primitives |
+|---|---|---|---|---:|---:|
+| 26 | 215.43 / 206.70 | 274.94 / 263.07 | 302.97 / 296.27 | 179.45 | 149952 |
+| 12 | 229.14 / 222.76 | 294.47 / 271.11 | 346.96 / 286.58 | 197.55 | 149620 |
+| 18 | 213.66 / 224.22 | 269.38 / 310.34 | 304.95 / 360.01 | 185.10 | 155176 |
+
+Draw and visible primitive counters matched sample by sample across the
+180 route frames. All three pop comparisons matched the earlier table.
+The three Forest JPEGs matched byte for byte. The three Hana JPEGs had
+34–51 differing decoded pixels each out of 2,073,600.

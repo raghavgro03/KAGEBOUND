@@ -44,10 +44,32 @@ func on_region_loaded(id, tile):
         print(id, point.get_meta("kind"), point.global_position)
 ```
 
-- Use current(local_position) and center(id) for lookup. A tile loads within 72 m of its center on both axes and unloads beyond 82 m on either axis. Construction runs on the main thread. Navigation bakes asynchronously. Wait for the navigation map to synchronize before querying paths. Road links connect adjacent tiles.
-- Each Marker3D carries kind, title and region metadata and belongs to the corresponding kage_ group. NPCs have role and home metadata. Attach models as children so they inherit schedule movement. The NPC markers retain their labels and have no placeholder body meshes. Release host actors when the tile unloads.
+- Use current(local_position) and center(id) for lookup. A tile loads within 72 m of its center on both axes and unloads beyond 82 m on either axis. The manager constructs the fixed nine-tile cache during scene setup. Navigation bakes asynchronously on first activation. Wait for the navigation map to synchronize before querying paths. Road links connect adjacent tiles.
+- Each Marker3D carries kind, title and region metadata and belongs to the corresponding kage_ group. NPCs have role and home metadata. Attach models as children so they inherit schedule movement. The NPC markers retain their labels and have no placeholder body meshes. Release host actors and disconnect per-visit signals on region_unloading. Tile and marker identities persist.
 - Spawn enemies at enemy and boss points. Hana's boss point is for training. On confirmed victory call `world.journey.act("boss", id)` once. The host should gate this call on combat completion. Use `world.journey.act(role, id, option)` for services and dialogue and pass the marker kind for chests, herbs or shrines. The return value is display text. Read journey.data for UI, equipped state, unlocked shrines and quest progress. Integrate equipment effects and HP with the combat owner. Standalone poison and checkpoint movement live in the sample controller.
 - A day lasts six real minutes. Residents offset from home at noon and at night. Their movement uses simple local waypoints.
+
+## Active and parked tiles
+
+Use `world.loaded` and the existing region signals to discover active tiles.
+All nine static tile trees remain parented until manager teardown. Parked
+tiles are invisible, disabled for processing and navigation, have their
+static bodies removed from physics through inherited process mode, and
+withdraw their kage_ marker groups. Do not enumerate manager children as
+a list of active regions. Keep host-owned children on inherited process
+mode and release them in the unloading callback as before.
+
+On reentry, NPCs start at their recorded homes and chest/herb visibility
+comes from journey.data.taken. The cache itself is never serialized. Static
+geometry stays unchanged, so the same navigation mesh is valid on later
+visits. Use the existing navigation-map synchronization checks before path
+queries. Changing the diagnostic cedar_cell metadata forces a rebuild on
+the next activation. Keep it fixed in gameplay. Changing quality through
+cedar_detail and apply_detail does not require rebuilding the cache.
+
+The tradeoff is an up-front build and higher resident memory. See
+[the streaming measurements](../tests/world/PROFILING.md#resident-tile-streaming)
+for separate startup, travel and rendered frame measurements.
 
 ## Persistence and checks
 
