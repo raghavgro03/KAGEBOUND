@@ -59,6 +59,7 @@ func _ready():
 	camera.look_at(player.global_position + Vector3(.4,1,-.65))
 
 func dress_region(id,tile):
+	preload("res://integration/cedar/dress.gd").tile(tile,COLORS[id])
 	preload("res://integration/presentation.gd").dress_npcs(tile)
 	for node in tile.get_children():
 		if node is MeshInstance3D and node.material_override==tile.palette.get("468a99"):

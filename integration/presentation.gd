@@ -11,6 +11,7 @@ func bind(game):
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 512
 	for region in game.land.get_children():
+		preload("res://integration/cedar/dress.gd").road(game,region,region.get_index())
 		var points:Array[Transform3D] = []
 		for i in 450:
 			var x = rng.randf_range(4.64,6.2)*(1 if i%2 else -1)
