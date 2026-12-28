@@ -84,7 +84,7 @@ func emit_batch(id):
 		var group := MultiMeshInstance3D.new()
 		group.multimesh = data
 		group.material_override = finish(part)
-		if surfaces and key in ["Sedge","Spray"] and surfaces.foliage:
+		if surfaces and key in ["Sedge","Spray"] and surfaces.get("foliage"):
 			group.material_override = surfaces.foliage
 		group.visibility_range_end = 38 if key in ["Sedge","Track"] else 92
 		if far:
@@ -120,6 +120,7 @@ static func weather(m: StandardMaterial3D):
 
 func regional(id: int, road: bool):
 	# Elevated and lateral accents only. The center strip stays open.
+	verge(id,road)
 	var z = -22 if road else -31
 	var x = 12 if road else 19
 	match id:
@@ -130,6 +131,8 @@ func regional(id: int, road: bool):
 		2:
 			for side in [-1,1]:
 				for j in 9:
+					if not road and abs(z+j*2.6+19)<4:
+						continue
 					put("Bamboo",Vector3(side*(7+sin(j)),0,z+j*2.6),Vector3(1,.67+.18*sin(j),1),j)
 		3:
 			for side in [-1,1]:
@@ -139,8 +142,10 @@ func regional(id: int, road: bool):
 				put("String",Vector3(0,0,7-j*9))
 		5:
 			for side in [-1,1]:
-				for j in 4:
-					put("Wisteria",Vector3(side*5,0,z+j*5),Vector3.ONE,j)
+				for j in 2:
+					var anchor = Vector3(side*8,0,z+j*4)
+					plant(anchor,6.5)
+					put("Wisteria",anchor,Vector3.ONE,j)
 		6:
 			for j in 7:
 				put("Isle",Vector3(-18+j*6,12+sin(j)*4,z if road else 15),Vector3.ONE,j)
@@ -149,9 +154,51 @@ func regional(id: int, road: bool):
 	for side in [-1,1]:
 		for i in 7:
 			var p = Vector3(side*(x+4+sin(i*3)*2),0,z+4*i)
+			if not road and abs(p.z+19)<4:
+				continue
 			var size = Vector3.ONE*(.85+.44*abs(sin(i+id)))
 			if id in [0,1,4,6,7,8]:
 				put("Fir",p,size,i,hue.lightened(.5))
 			if id in [0,1,2,4,5,7,8]:
 				put("Crag",p,size,i)
 			put("Sedge",Vector3(side*4.8,0,z+i*4),size,i,hue)
+
+func verge(id: int, road: bool):
+	# Pairs flank the approach, leaving the crossroads, water and entrances clear.
+	for side in [-1,1]:
+		for j in 4:
+			var z = -13+3*j
+			var p = Vector3(side*(7.1+.54*sin(j)),0,z)
+			var accent = Vector3(side*5.5,0,z)
+			var size = .8+.21*sin(j*4+side)
+			match id:
+				1:
+					if j%2 == 0:
+						plant(p,5.8+j*.5)
+					put("Lamp",accent,Vector3.ONE*size)
+				2:
+					for k in 4:
+						put("Bamboo",p+Vector3(side*k*.85,0,k*.46),Vector3(1,.61+.28*sin(j+k),1),k)
+					put("Crag",accent,Vector3(1,.72,1.3),j,Color("beff69"))
+				3:
+					put("Fir",p,Vector3.ONE*1.57,j,Color("d5f1ff"))
+					put("Ice",accent,Vector3(.62,.28*size,.6),j)
+				4:
+					put("Lamp",accent)
+					if not road:
+						put("Fir",p,Vector3.ONE*1.3,j)
+				5:
+					if j%2==0:
+						plant(p,6.2)
+						put("Wisteria",p,Vector3.ONE,j)
+					put("Crag",accent,Vector3.ONE*size,j)
+				6:
+					put("Crag",p,Vector3(1.6,1.4,1.2),j)
+					if j%2==0:
+						put("Isle",Vector3(side*13,9+j*2,z),Vector3.ONE*size,j)
+				7:
+					put("Lamp",accent,Vector3.ONE*1.25)
+					if j%2==0:
+						plant(p,7.8)
+				0,8:
+					put("Sedge",Vector3(side*4.7,0,z),Vector3(2,.74,1.6),j,hue)

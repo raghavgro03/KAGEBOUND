@@ -31,6 +31,11 @@ func run():
 		record[str(id)] = rows
 		while tile.is_baking():
 			await physics_frame
+		while not tile.scenery.pending.is_empty():
+			await process_frame
+		assert(tile.scenery.batches.is_empty())
+		assert(tile.scenery.get_child_count() > 10)
+		print(id," max deferred slice us ",tile.scenery.max_batch_us)
 		if capture:
 			for i in 2:
 				await process_frame
@@ -40,8 +45,10 @@ func run():
 			for v in views.size():
 				scene.camera.global_position = p+views[v][0]
 				scene.camera.look_at(p+views[v][1])
+				var t = Time.get_ticks_usec()
 				await process_frame
 				await RenderingServer.frame_post_draw
+				print("view latency us ",Time.get_ticks_usec()-t)
 				var image = root.get_texture().get_image()
 				assert(image.save_jpg("user://%d-%d.jpg" % [id,v],.93) == OK)
 				print("view ",id," ",v," draws ",Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)," primitives ",Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))

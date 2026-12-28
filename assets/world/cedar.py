@@ -58,7 +58,7 @@ def finish(name):
         for j in p.loop_indices:
             col.data[j].color=c
             v=V[m.loops[j].vertex_index]
-            uv.data[j].uv=(v[0]+v[1],v[2] if name!='Spray' else float(j!=p.loop_start))
+            uv.data[j].uv=(v[0]+v[1],min(1,v[2]*2) if name=='Sedge' else float(j!=p.loop_start) if name=='Spray' else v[2])
     ob=bpy.data.objects.new(name,m)
     bpy.context.collection.objects.link(ob)
     print(name,len(V),len(F))
@@ -280,5 +280,47 @@ for i in range(8):
     lump(x,0,z-.61,.25,.25,.39,'ed4222')
     beam((x,0,z-.99),(x,0,z-1.28),.063,brass,.019)
 finish('String')
+
+for side in (-1,1):
+    x=side*6
+    box(x,0,5.84,.71,13,.47,wood)
+    for y in (-5,0,5):
+        beam((x,y,0),(x,y,6),.428,red,n=12)
+        for h,d,c in [(0,.53,stone),(.44,.48,dark),(.64,.45,brass),(4.51,.46,brass),(5.6,.54,wood)]:
+            beam((x,y,h),(x,y,h+.18),d,c,n=12)
+        beam((x,y,4.7),(x-side*1.43,y,5.77),.19,wood,n=4)
+        for j in range(3):
+            box(x,y,5.21+j*.21,1.02+.66*j,.78,.2,dark if j==1 else wood)
+    for j in range(24):
+        y=-3.83+j/3
+        box(x,y,1.97,.53,.326,3.94,wood if j%3 else dark)
+    for z in (.21,.72,2.91,3.89):
+        box(x,0,z,.63,8.12,.18,dark)
+    for y in (-4,4):
+        x0=side*4.65
+        beam((x0,y,4.28),(x0,y,5.98),.03,brass)
+        lump(x0,y,3.89,.38,.38,.63,'ffad51',10)
+        for h in (3.31,4.39):
+            beam((x0,y,h),(x0,y,h+.09),.28,dark,n=8)
+        beam((x0,y,3.31),(x0,y,2.86),.068,red,.037)
+for i in range(17):
+    y=i*.78-6.24
+    box(0,y,5.91,13.2,.23,.31,wood)
+    if i%4==0:
+        box(0,y,5.66,13.6,.32,.32,dark)
+        box(0,y,5.5,13.6,.33,.044,brass)
+finish('Hall')
+beam((0,0,0),(0,0,.073),3,'53454a',n=40)
+for i in range(48):
+    def seal(j,d,z):
+        return (d*cos(pi*j/24),d*sin(pi*j/24),z)
+    for radius in (1.83,2.69,2.86):
+        beam(seal(i,radius,.079),seal(i+1,radius,.079),.023,brass,n=4)
+    if i%4==0:
+        beam(seal(i,1.96,.08),seal(i,2.56,.08),.105,brass,.003,n=4,depth=.18)
+    if i%8==0:
+        for k in (-1,1):
+            beam(seal(i,1.68,.083),seal(i+4*k,.58,.083),.059,brass,n=4,depth=.2)
+finish('Seal')
 
 bpy.ops.export_scene.gltf(filepath=os.path.abspath('assets/world/cedar.glb'),export_format='GLB',export_materials='NONE',export_vertex_color='ACTIVE')

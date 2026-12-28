@@ -81,9 +81,17 @@ func tree(x,z,_tint):
 
 func build(id, tint, boss):
 	index = id
+	if not terrain and surfaces:
+		terrain = surfaces.get("terrain")
 	scenery.prepare()
 	scenery.surfaces = surfaces
 	scenery.hue = Color(tint)
+	var soil = ["434433","777044","58683a","c0dae6","765d47","594d62","aa955b","494254","748346"]
+	var wear = ["75614e","b18764","847843","93b1c8","86574a","896985","b9a17c","665165","a27a58"]
+	material("617050").albedo_color = Color(soil[id])
+	var road = material("947355")
+	road.albedo_color = Color(wear[id])
+	road.roughness = .28 if id in [0,2,3,4] else .84
 	add_child(scenery)
 	rng.seed = 721+id
 	for span in [[-31,18],[12,56]]:
@@ -92,7 +100,7 @@ func build(id, tint, boss):
 			ground.material_override = terrain
 	var river = block(Vector3(0,-.65,-19),Vector3(80,.2,6),"468a99")
 	river.material_override.roughness = .17
-	if surfaces and surfaces.water:
+	if surfaces and surfaces.get("water"):
 		var plane = PlaneMesh.new()
 		plane.size = Vector2(80,6)
 		plane.subdivide_width = 120
@@ -154,7 +162,7 @@ func details(tint):
 				house(side*11,z,side*PI/-2)
 			for z in [-6,5,13,21]:
 				tree(side*6,z,tint)
-			for z in range(-14,23,6):
+			for z in [-14,-8,-4,11,17,22]:
 				scenery.put("Lamp",Vector3(side*4,0,z))
 	if index == 0:
 		forest_path()
@@ -170,10 +178,14 @@ func details(tint):
 		scenery.put("Falls",Vector3(18,-.45,-21.35))
 		for j in 5:
 			scenery.put("Crag",Vector3(18,1+j*1.8,-24.5),Vector3(6.1,3.5,2.6),j*PI)
+		scenery.put("Crag",Vector3(18,9.21,-24.8),Vector3(5,2.65,3))
 		for x in [14,22]:
 			for j in 4:
 				scenery.put("Crag",Vector3(x,1+j*2,-22),Vector3(1.8,3,2.2),j)
 		for x in [13,21]:
+			for j in 7:
+				scenery.put("Crag",Vector3(x,1.7,4.9+2.3*j),Vector3(1.95,5,1.6),j*PI)
+				scenery.put("Crag",Vector3(x,6.7,4.9+2.3*j),Vector3(3.8,2.2,1.8),j*PI)
 			block(Vector3(x,3,12),Vector3(4,6,16),"393043",true)
 		block(Vector3(17,6,12),Vector3(13,3,17),"4a4055",true)
 		block(Vector3(17,2,20),Vector3(5,5,1),"393043",true)
@@ -213,10 +225,11 @@ func landmarks(tint):
 	# Open-front sanctums preserve the north-south through route.
 	for x in [-6,6]:
 		for z in [-26,-31,-36]:
-			block(Vector3(x,3,z),Vector3(.85,6,.85),tint,true,.42)
-		block(Vector3(x,2,-31),Vector3(.5,4,8),"42324e",true)
+			solid(Vector3(x,3,z),Vector3(.85,6,.85))
+		solid(Vector3(x,2,-31),Vector3(.5,4,8))
 	scenery.put("Roof",Vector3(0,-.18,-31),Vector3(2.14,2,2.08))
-	block(Vector3(0,.05,-31),Vector3(6,.1,6),tint,false,.5)
+	scenery.put("Hall",Vector3(0,0,-31))
+	scenery.put("Seal",Vector3(0,0,-31),Vector3.ONE,0,Color(tint).lightened(.54))
 	match index:
 		1:
 			house(13,10)
