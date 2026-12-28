@@ -24,7 +24,7 @@ func run():
 				assert(size < count)
 			count = size
 			var clips: PackedStringArray = actor.player.get_animation_list()
-			assert(clips.size() >= 29 and character+"Ultimate" in clips)
+			assert(clips.size() >= 31 and character+"Ultimate" in clips)
 			if actor.ROSTER.find(character) >= 8:
 				assert(actor.play("Transform"))
 				actor.player.advance(0)

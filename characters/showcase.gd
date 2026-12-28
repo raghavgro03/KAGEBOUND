@@ -48,13 +48,15 @@ func _ready():
 		bar.add_child(control)
 	roster.item_selected.connect(refresh)
 	low.toggled.connect(func(_v): refresh(roster.selected))
-	clips.item_selected.connect(func(i): actor.play(clips.get_item_text(i)))
+	clips.item_selected.connect(select_clip)
 	replay.pressed.connect(func(): actor.play(clips.get_item_text(clips.selected)))
 	refresh(0)
 	orbit()
 
 func refresh(i):
 	actor.equip(actor.ROSTER[i],low.button_pressed)
+	distance = 7.0 if i >= 8 else 3.9
+	orbit()
 	clips.clear()
 	for clip in actor.player.get_animation_list():
 		clips.add_item(clip)
@@ -76,3 +78,10 @@ func _unhandled_input(event):
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			distance = minf(8,distance+.25)
 	orbit()
+
+func select_clip(index: int):
+	var clip := clips.get_item_text(index)
+	if roster.selected < 8:
+		distance = 6.4 if clip.ends_with("Ultimate") or clip in ["Combo","Heavy","Light","Victory","Cast"] else 3.9
+		orbit()
+	actor.play(clip)
