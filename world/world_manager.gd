@@ -17,6 +17,7 @@ var pavilion: Node3D
 var player: CharacterBody3D
 var camera: Camera3D
 var hud: Label
+var phone_mode=preload("res://integration/phone.gd").enabled()
 
 func center(id):
 	var n = GRID.find(id)
@@ -122,7 +123,7 @@ func _ready():
 	layer.add_child(hud)
 	hud.position = Vector2(24,24)
 	hud.add_theme_constant_override("outline_size",7)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not phone_mode: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _input(event):
 	if not player:
@@ -151,7 +152,7 @@ func _physics_process(delta):
 		display(delta)
 		return
 	var v = player.basis*Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized()
-	v *= 10 if Input.is_key_pressed(KEY_SHIFT) else 5
+	v *= 10 if Input.is_key_pressed(KEY_SHIFT) or (phone_mode and "pad" in self and get("pad").sprint) else 5
 	v = travel_velocity(v,delta)
 	v.y = player.velocity.y-24*delta
 	player.velocity = v
@@ -283,7 +284,7 @@ func display(delta):
 	var bearing = ["N","NE","E","SE","S","SW","W","NW"][posmod(roundi(-player.rotation.y/(PI/4)),8)]
 	var lines = PackedStringArray()
 	if panel.visible:
-		lines.append("KAGEBOUND   /   M close\nTravel to a bound shrine\n")
+		lines.append("KAGEBOUND\nTravel to a bound shrine\n")
 		for i in 9:
 			panel.get_child(i).modulate = Color("66ffff") if i==id else Color("ffcc60") if i in d.visited else Color("dddddd")
 			lines.append("%d   %s   %s" % [i+1,NAMES[i],"◆" if i==id else "●" if i in d.visited else "–"])
@@ -291,16 +292,16 @@ func display(delta):
 	else:
 		lines.append("%s    %02d:00    HP %d    %d coins" % [NAMES[id]+"    "+bearing,int(d.hour),d.hp,d.coins])
 		lines.append("The Eight Seals   •   Seek "+BOSSES[d.stage]+" at "+NAMES[d.stage] if d.stage<8 else "Dawn restored")
-		lines.append("M Map    J Journal & pack    E Interact    F4 Weather    F5 Save    F9 Load    R Return")
+		if not phone_mode: lines.append("M Map    J Journal & pack    E Interact    F4 Weather    F5 Save    F9 Load    R Return")
 		if journal:
 			lines.append("\nBeyond each red gate, cross the bridge and touch the seal.")
 			lines.append("Fever in Hana   /   "+["Speak to Genzo","Bring Genzo two herbs","Complete"][d.medicine])
 			lines.append("River Crossing   /   "+["Find Tomoe","Recover cave iron in Lost Souls and return","Complete"][d.river])
 			lines.append("Herbs %d    Iron %d    Tonics %d    Blade %s" % [d.herbs,d.ore,d.tonic,"equipped" if d.equipped else "packed" if d.blade else "none"])
-			lines.append("C Brew (2 herbs)    H Drink    I Equip or stow    Shift Sprint")
+			if not phone_mode: lines.append("C Brew (2 herbs)    H Drink    I Equip or stow    Shift Sprint")
 		var point = nearby()
 		if point:
-			lines.append("\nE   "+point.get_meta("title"))
+			lines.append(("\nInteract   " if phone_mode else "\nE   ")+point.get_meta("title"))
 		if is_instance_valid(focus) and point==focus:
 			lines.append(LINES[focus.get_meta("role")])
 		else:

@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Keep stick movement local. No injected keyboard state to survive scene changes.
+var sprint := false
 var move := Vector2.ZERO
 var look := Vector2.ZERO
 var device := -1

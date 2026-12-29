@@ -3,6 +3,7 @@ extends "res://integration/cedar/stream.gd"
 const Combat = preload("res://integration/combat/contacts.gd")
 const Legacy = preload("res://world.gd")
 var gfx = preload("res://integration/light/profile.gd").new()
+const Phone=preload("res://integration/phone.gd")
 var selected=0
 var evade_left := 0.
 var evade_delay := 0.
@@ -63,7 +64,7 @@ func _ready():
 		sky.environment = gfx.env
 	gfx.day_seconds = 0
 	gfx.golden_hour(8)
-	gfx.set_quality(get_tree().get_meta("journey_quality",get_tree().get_meta("road_quality",2)))
+	gfx.set_quality(get_tree().get_meta("journey_quality",get_tree().get_meta("road_quality",0 if Phone.enabled() else 2)))
 	camera.top_level = true
 	camera.fov = 60
 	camera.near = .08
@@ -93,6 +94,8 @@ func _ready():
 	# Defer the first sweep until the streamed colliders have synchronized.
 	camera.global_position = player.global_position + Vector3(.5,2.15,3)
 	camera.look_at(player.global_position + Vector3(.4,1,-.65))
+
+	if Phone.enabled(): add_child(Phone.new())
 
 func dress_region(id,tile):
 	if tile.has_meta("dressed"): return
@@ -216,7 +219,7 @@ func _input(event):
 			notify(gfx.climate.toggle_film(gfx))
 			return
 		KEY_F2:
-			gfx.set_quality((int(gfx.quality)+1)%4)
+			gfx.set_quality((int(gfx.quality)+1)%(2 if Phone.enabled() else 4))
 			champion.detail(gfx.quality<2)
 			if fight: guardian.detail(gfx.quality<2)
 			get_tree().set_meta("journey_quality",int(gfx.quality))
@@ -387,7 +390,7 @@ func _physics_process(dt):
 		player.rotation.y=yaw
 		champion.global_rotation.y=heading
 		super(dt)
-		if not panel.visible:
+		if not panel.visible and not Phone.enabled():
 			hud.text+="\n"+champion.ROSTER[selected]+"    1–8 Switch    T Wind    F10 Film    F2 Graphics    Esc Title"
 		if v.length_squared()>.01 and not panel.visible and evade_left<=0:
 			champion.global_rotation.y=atan2(v.x,v.z)
@@ -407,6 +410,7 @@ func _physics_process(dt):
 			guardian.play(motion)
 		warnings()
 		hud.text="%s   /   %s    HP %d    %s\n%s    HP %d     Stamina %d     Charge %d\nLMB / RMB Attack    F Guard    C Counter    Space Dodge    Q Skill    R Ultimate    Esc Retreat" % [enemy.id,form,enemy.hp,enemy.move,hero.id,hero.hp,hero.stamina,hero.charge]
+		if Phone.enabled(): hud.text=hud.text.get_slice("\n",0)+"\n"+hud.text.get_slice("\n",1)
 		if fight.finished: end_duel(hero.hp>0 and enemy.hp<=0)
 	var speed=player.position.distance_to(origin)/maxf(dt,.0001)
 	if not fight or hero.move=="":

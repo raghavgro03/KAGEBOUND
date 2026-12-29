@@ -55,6 +55,7 @@ var transformed := false
 # Both GLBs use the same bind poses. Swap only the skinned surface so a
 # quality change cannot reset a combo, dash, hit stop or attachment socket.
 func detail(low: bool):
+	if OS.has_feature("android"): low=true
 	if not forest or simplified == low: return
 	var scene = load("res://integration/cast/%s%s.glb"%[outfit,"_low" if low else ""]) as PackedScene
 	if not scene: return
@@ -73,6 +74,7 @@ var wear_kasa := false
 var mantle_material: ShaderMaterial
 
 func equip(character:String,low:=false) -> bool:
+	if OS.has_feature("android"): low=true
 	forest = character in ROSTER or character in ["Sentry","Warden","Ronin"]
 	if not forest:
 		return super.equip(character,low)
@@ -204,7 +206,7 @@ func dress(character):
 	tailoring.set_shader_parameter("dye",original.albedo_texture)
 	tailoring.set_shader_parameter("relief",original.normal_texture)
 	tailoring.set_shader_parameter("orm",original.roughness_texture)
-	tailoring.set_shader_parameter("weave",preload("res://integration/cast/weave.png"))
+	tailoring.set_shader_parameter("weave",load("res://integration/cast/weave.png"))
 	var index=posmod(ROSTER.find(character),8)
 	tailoring.set_shader_parameter("aura",Color(["9863ff","51f6ff","ff702b","6affba","90ddff","ff9052","ff69a5","ffca5c"][index]))
 	tailoring.set_shader_parameter("fury",1. if transformed else 0.)

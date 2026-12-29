@@ -13,6 +13,7 @@ var capture_grace=0
 var pace=5.0
 var stride=0.0
 var muted=false
+const Phone=preload("res://integration/phone.gd")
 var lightweight=false
 var status_line
 var resources=[]
@@ -304,6 +305,7 @@ func _ready():
    FileAccess.open(file,FileAccess.WRITE).store_string("0")
  if not testing and FileAccess.file_exists(file): stage=clampi(FileAccess.get_file_as_string(file).to_int(),0,7)
  if "--road" in args or auto_run: stage=0
+ lightweight=Phone.enabled()
  build()
  visuals=Presentation.new()
  add_child(visuals)
@@ -324,10 +326,11 @@ func _ready():
  message=label(380,32,"",20)
  message.custom_minimum_size.x=520
  message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- rect(24,656,1232,42,"100f20d9")
- label(42,665,"WASD   Move     Shift   Sprint     LMB   Slash     F   Parry     Space   Dodge     Q / R   Arts     1–8   Switch     E   Talk     M   Map     Esc   Pause",16)
+ if not Phone.enabled():
+  rect(24,656,1232,42,"100f20d9")
+  label(42,665,"WASD   Move     Shift   Sprint     LMB   Slash     F   Parry     Space   Dodge     Q / R   Arts     1–8   Switch     E   Talk     M   Map     Esc   Pause",16)
  status_line=label(985,30,"",15)
- apply_preset(get_tree().get_meta("road_quality",0 if "--low" in args or "HD Graphics" in RenderingServer.get_video_adapter_name() else 2))
+ apply_preset(get_tree().get_meta("road_quality",0 if Phone.enabled() or "--low" in args or "HD Graphics" in RenderingServer.get_video_adapter_name() else 2))
  menu=TextureRect.new()
  ui.add_child(menu)
  menu.texture=preload("res://title.jpg")
@@ -347,6 +350,8 @@ func _ready():
  book.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  book.hide()
  caption=label(25,680,"",19)
+ if Phone.enabled():
+  add_child(Phone.new())
  if "--campaign" in OS.get_cmdline_user_args(): call_deferred("campaign_check")
  if "--benchmark" in args: call_deferred("benchmark")
  if "--controls" in args: call_deferred("controls_check")
@@ -420,7 +425,8 @@ func quality(low):
  apply_preset(0 if low else 2)
 
 func apply_preset(level):
- lightweight=level==0
+ if Phone.enabled(): level=level%2
+ lightweight=level==0 or Phone.enabled()
  visuals.gfx.set_quality(level)
  var actor=hero.get_node_or_null("Costume")
  if actor: actor.detail(lightweight)
@@ -595,7 +601,7 @@ func _input(ev):
    if state=="title": visuals.action(hero,"Draw")
    state="play"
    menu.hide()
-   if not auto_run:
+   if not auto_run and not Phone.enabled():
     Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
     capture_grace=Time.get_ticks_msec()+150
   return
@@ -688,7 +694,7 @@ func _physics_process(dt):
  guard-=dt
  spirit=minf(100,spirit+dt*10)
  var v=move_dir()
- var running=Input.is_key_pressed(KEY_SHIFT) and swing<=0 and guard<=0
+ var running=(pad.sprint or Input.is_key_pressed(KEY_SHIFT)) and swing<=0 and guard<=0
  pace=move_toward(pace,7.7 if running else 5.0,dt*16)
  if dash_dt>0: v=dash*3
  var before=hero.position
@@ -770,7 +776,7 @@ func _physics_process(dt):
    e.wind-=dt
    p.get_node("arm").rotation.x=1.4*minf(1,e.wind*7)
    if markers.has(p): markers[p].position=p.position+Vector3.UP*.12
-   message.text="INCOMING   /   F to parry"
+   message.text="INCOMING   /   Parry"
    if e.wind<=0:
     cancel_warning(p)
     p.get_node("arm").rotation.x=0
@@ -801,7 +807,7 @@ func _physics_process(dt):
   bars[i].size.x=values[i]*1.92
   resources[i].text=str(values[i])
  hud.text=ROSTER[chosen]+"   /   "+("R   Ultimate" if ult>=100 else ARTS[chosen])
- seal.text=zones[stage]+"   /   M Map    G Art"
+ seal.text=zones[stage] if Phone.enabled() else zones[stage]+"   /   M Map    G Art"
  if state!="play": message.text=("SEAL CLAIMED" if state=="won" else "FALLEN")+"   /   Enter to restart"
 func boss_attack(dt,e):
  if stage==7 and e.hp<116 and not e.has("final"):
