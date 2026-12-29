@@ -96,6 +96,9 @@ func edges(hz):
 	check(cues == 0 and fx.views[hero].action == "","interrupt")
 	m.act(hero,"light")
 	while elapsed < 2*hz and cues == 0: tick(hz)
+	fx.views[hero].hold = fx.stop_max
+	fx._impact({"attacker":hero,"target":foe,"direction":Vector3.FORWARD,"position":Vector3.ZERO,"intensity":0.4,"outcome":"block","action":"light"})
+	check(fx.views[hero].hold == fx.stop_max,"block shortened overlapping impact")
 	var hold = fx.views[hero].hold
 	paused = true
 	check(not m.can_process() and not fx.can_process(),"pause inheritance")

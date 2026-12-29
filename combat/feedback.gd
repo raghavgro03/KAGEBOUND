@@ -132,8 +132,10 @@ func _impact(e):
 		if a == e.attacker and v.action == a.move and v.action != "" and v.hold <= 0:
 			_sample(a,v)
 		_freeze(v)
-		v.hold = maxf(v.hold,lerpf(stop_min,stop_max,e.intensity))
-		if e.outcome == "block": v.hold *= 0.72
+		# A simultaneous block must not shorten a stronger active impact.
+		var duration = lerpf(stop_min,stop_max,e.intensity)
+		if e.outcome == "block": duration *= 0.72
+		v.hold = maxf(v.hold,duration)
 		var force = 1.0 if a == e.target else -0.24
 		if e.outcome == "parry": force = -1.25 if a == e.attacker else 0.22
 		if e.outcome == "block": force = 0.35 if a == e.target else -0.76
