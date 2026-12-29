@@ -11,6 +11,8 @@ run_case() {
     grep -q "$match" "$XDG_DATA_HOME/log"
 }
 run_case "CAMERA PASS" -s tests/integration/camera.gd
+run_case "FREE GAITS PASS" --quit-after 180 -s tests/integration/gaits.gd
+run_case "OPEN WORLD PASS" --quit-after 500 -s tests/integration/realm.gd
 run_case "WEATHER PASS" --quit-after 120 -s tests/integration/weather.gd
 run_case "WIND PASS" --quit-after 400 -s tests/integration/wind.gd
 run_case "PAD AND TRAVEL PASS" -s tests/integration/travel.gd

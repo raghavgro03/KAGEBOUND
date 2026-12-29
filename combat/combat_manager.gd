@@ -178,7 +178,7 @@ func stagger(a, seconds):
 
 func resolve(a,b):
 	if b.roll > 0.1 or b.ward > 0: return
-	var amount = a.power
+	var amount = a.power*a.sword_scale
 	var elemental = a.move in ["skill","ultimate"]
 	if elemental:
 		var element = Elements.NAMES[a.id]

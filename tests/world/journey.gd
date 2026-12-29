@@ -32,7 +32,7 @@ func _initialize():
 	assert(copy.restore(path) and copy.data==d)
 	var old = folder.path_join("eclipse_progress.txt")
 	FileAccess.open(old,FileAccess.WRITE).store_string("4")
-	assert(copy.restore(old) and copy.data.stage==4 and copy.data.version==2)
+	assert(copy.restore(old) and copy.data.stage==4 and copy.data.version==3)
 	var bad = folder.path_join("bad.json")
 	FileAccess.open(bad,FileAccess.WRITE).store_string('{"version":9}')
 	assert(not copy.restore(bad) and copy.data.stage==4)

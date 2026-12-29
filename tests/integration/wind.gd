@@ -65,7 +65,7 @@ func run():
 	press(j,KEY_T)
 	assert(j.gfx.field.remaining>0.)
 	press(j,KEY_SPACE)
-	assert(j.evade_left>0. and j.champion.player.current_animation=="Dash0")
+	assert(j.evade_left>0. and j.champion.player.current_animation=="RoamDash0")
 	for i in 6: j._physics_process(1./60)
 	var left=j.evade_left
 	press(j,KEY_SPACE)

@@ -7,6 +7,14 @@ const Phone=preload("res://integration/phone.gd")
 var selected=0
 var evade_left := 0.
 var evade_delay := 0.
+var vault: Node3D
+var entrance_id := -1
+var threshold := Vector3.ZERO
+var seal_duel := false
+var room
+var confirm_exit := false
+var interface_layer
+const Hollow=preload("res://world/hollows.gd")
 var evade_vec := Vector3.ZERO
 
 func travel_dash():
@@ -15,14 +23,16 @@ func travel_dash():
 	evade_vec = direction()
 	if evade_vec.is_zero_approx(): evade_vec=-champion.model.global_basis.z.normalized()
 	evade_left=.3
-	evade_delay=.65
+	evade_delay=.42 if "Windstep" in journey.data.skills else .65
 	champion.dash(evade_vec,evade_left)
 	gfx.field.kick(player.position,evade_vec)
 	shoulder.dash()
 	play_sound(0)
 
 func travel_velocity(v: Vector3,dt: float):
-	if evade_left<=0: return v
+	if evade_left<=0:
+		if Input.is_key_pressed(KEY_ALT) or (pad.move.length()>.25 and pad.move.length()<.54): return v.limit_length(1.6)
+		return v
 	var step=minf(dt,evade_left)
 	evade_left-=step
 	return evade_vec*12.*step/dt
@@ -43,7 +53,7 @@ var arena_center: Vector3
 var form = ""
 var yaw = 0.0
 var pitch = .22
-var zoom = 3.0
+var zoom = 3.7
 var shoulder = preload("res://integration/shoulder.gd").new()
 var marker = ImmediateMesh.new()
 var ink = StandardMaterial3D.new()
@@ -75,7 +85,7 @@ func _ready():
 		push_error("Ren requires Godot asset import")
 		return
 	fit_hero()
-	champion.play("Draw")
+	champion.set_exploring(true)
 	var factory = Legacy.new()
 	gfx.ground_contact(player)
 	for i in 4: samples.append(factory.make_sound(i))
@@ -96,6 +106,28 @@ func _ready():
 	camera.look_at(player.global_position + Vector3(.4,1,-.65))
 
 	if Phone.enabled(): add_child(Phone.new())
+	interface_layer=preload("res://world/satchel.gd").new()
+	add_child(interface_layer)
+	if get_tree().get_meta("resume_realm",false):
+		get_tree().set_meta("resume_realm",false)
+		load_latest()
+	shoulder.initialized=false
+
+func load_latest():
+	super()
+	if selected!=journey.data.hero: switch_hero(journey.data.hero)
+	if fight==null:
+		evade_left=0.
+		player.velocity=Vector3.ZERO
+		shoulder.initialized=false
+
+func switch_hero(index):
+	if champion.equip(champion.ROSTER[index],gfx.quality<2):
+		fit_hero()
+		champion.set_exploring(true)
+		selected=index
+		journey.data.hero=index
+		notify(champion.ROSTER[index]+"   /   "+Combat.Elements.NAMES[champion.ROSTER[index]])
 
 func dress_region(id,tile):
 	if tile.has_meta("dressed"): return
@@ -172,6 +204,45 @@ func guide_wind():
 	gfx.field.guide(path)
 	notify("Wind • "+NAMES[goal])
 
+func enter_room(point):
+	room=preload("res://world/hearth.gd").new()
+	add_child(room)
+	room.furnish(point.get_meta("kind")=="hall",point.global_position)
+	for tile in loaded.values(): tile.hide()
+	gfx.rain.hide()
+	gfx.petals.hide()
+	gfx.field.hide()
+	gfx.field.remaining=0.
+	focus=null
+	player.position=room.global_position+Vector3(0,.08,3.2)
+	player.velocity=Vector3.ZERO
+	yaw=0
+	shoulder.initialized=false
+	notify("Dawnkeep   •   Royal hall" if room.palace else "Hana   •   Guesthouse")
+
+func leave_room():
+	player.position=room.home
+	player.velocity=Vector3.ZERO
+	room.queue_free()
+	room=null
+	for tile in loaded.values(): tile.show()
+	gfx.rain.show()
+	gfx.petals.show()
+	gfx.field.show()
+	shoulder.initialized=false
+	notify("Hana Village")
+
+func room_step(dt,v):
+	timer-=dt
+	if journal: return
+	var delta=travel_velocity(v*4.,dt)*dt
+	var local=player.position-room.global_position+delta
+	player.position=room.global_position+local.clamp(Vector3(-3.26,.08,-3.48),Vector3(3.26,.08,6.6))
+
+func title():
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	get_tree().change_scene_to_file("res://realm.tscn")
+
 func _input(event):
 	if event is InputEventJoypadMotion:
 		pad.motion(event)
@@ -180,6 +251,17 @@ func _input(event):
 		event = pad.button(event,false,true)
 		if not event: return
 	if not player: return
+	if confirm_exit:
+		if event is InputEventKey and event.pressed and not event.echo:
+			match event.keycode:
+				KEY_ESCAPE,KEY_ENTER: confirm_exit=false
+				KEY_Q: title()
+				KEY_S:
+					if journey.save_new()!="": title()
+					else:
+						confirm_exit=false
+						notify("Save failed. Still in the world.")
+		return
 	var notice = shoulder.setting(event)
 	if notice:
 		if fight: feedback.reduced_motion = shoulder.reduced
@@ -192,7 +274,7 @@ func _input(event):
 		shoulder.tracking = false
 		return
 	if event is InputEventMouseMotion and not testing and not capturing and Time.get_ticks_msec()>grace:
-		if not panel.visible:
+		if not panel.visible and not journal:
 			if not fight or not hero.target: yaw -= event.screen_relative.x*shoulder.sensitivity
 			pitch = clampf(pitch+event.screen_relative.y*shoulder.sensitivity,.04,.8)
 	if event is InputEventMouseButton and event.pressed:
@@ -207,13 +289,15 @@ func _input(event):
 	match event.keycode:
 		KEY_ESCAPE:
 			if panel.visible: panel.hide()
+			elif journal: journal=false
+			elif is_instance_valid(focus): focus=null
 			elif fight: end_duel(false)
-			else:
-				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-				get_tree().change_scene_to_file("res://world.tscn")
+			elif room: leave_room()
+			elif Phone.enabled(): title()
+			else: confirm_exit=true
 			return
 		KEY_T:
-			if not panel.visible: guide_wind()
+			if not panel.visible and not room and not journal: guide_wind()
 			return
 		KEY_F10:
 			notify(gfx.climate.toggle_film(gfx))
@@ -246,55 +330,77 @@ func _input(event):
 
 func command(key):
 	if fight: return
+	if room and key in [KEY_E,KEY_M,KEY_R,KEY_F9]:
+		if key==KEY_E and not journal: room.use(self)
+		else: notify("Leave the building first.")
+		return
+	if journal and key>=KEY_1 and key<=KEY_5:
+		notify(journey.learn(key-KEY_1))
+		return
+	if journal and key not in [KEY_J,KEY_F5,KEY_C,KEY_B,KEY_I,KEY_H,KEY_M]: return
 	if not panel.visible and key>=KEY_1 and key<=KEY_8 and not is_instance_valid(focus):
-		var index=key-KEY_1
-		if champion.equip(champion.ROSTER[index],gfx.quality<2):
-			fit_hero()
-			selected=index
-			notify(champion.ROSTER[index]+"   /   "+Combat.Elements.NAMES[champion.ROSTER[index]])
+		switch_hero(key-KEY_1)
 		return
 	if key==KEY_E and not panel.visible:
 		var point=nearby()
-		if point and point.get_meta("kind")=="boss":
-			var id=point.get_meta("region")
-			if id==8 or id!=journey.data.stage:
-				notify("The seal is silent.")
-			else:
-				start_duel(id,point.global_position)
+		if point and point.get_meta("kind") in ["home","hall"]:
+			enter_room(point)
+			return
+		if point and point.get_meta("kind")=="entrance":
+			start_duel(point.get_meta("region"),point.global_position)
 			return
 	super(key)
 
 func start_duel(id,location):
+	# Only a present, nearby gate can request combat.
+	var gate=nearby()
+	if fight or id<0 or id>=8 or not gate or gate.get_meta("kind")!="entrance": return
+	if gate.get_meta("region")!=id or not gate.global_position.is_equal_approx(location): return
+	entrance_id=id
+	threshold=location+Vector3.BACK*2.25
+	seal_duel=id==journey.data.stage
+	var opponent=BOSSES[id] if seal_duel else ["Ronin","Warden","Sentry"][id%3]
+	form="Sanctum guard"
 	evade_left=0.
 	focus=null
 	journal=false
-	arena_center=location
-	player.position=location+Vector3(0,.11,3)
+	arena_center=location+Vector3.UP*48.
+	vault=Hollow.chamber(self,id,arena_center)
+	for tile in loaded.values(): tile.hide()
+	gfx.rain.hide()
+	gfx.petals.hide()
+	gfx.field.hide()
+	gfx.field.remaining=0.
+	champion.set_exploring(false)
+	player.position=arena_center+Vector3(0,.11,3)
 	player.velocity=Vector3.ZERO
 	player.rotation.y=0
 	champion.rotation.y=PI
+	shoulder.initialized=false
 	yaw=0
-	for point in loaded[id].points:
-		if point.get_meta("kind")=="boss": point.hide()
 	fight=Combat.new()
 	add_child(fight)
 	fight.set_physics_process(false)
 	hero=fight.attach(player,champion.ROSTER[selected])
 	hero.hp=journey.data.hp
+	hero.sword_scale=1.+(.25 if journey.data.equipped else 0.)+(.20 if "Steel hand" in journey.data.skills else 0.)
+	if "First light" in journey.data.skills: hero.charge=40.
+	if "Deep breath" in journey.data.skills: hero.stamina_regen=36.
 	var body=Node3D.new()
 	fight.add_child(body)
-	body.position=location+Vector3(0,.11,-1)
+	body.position=arena_center+Vector3(0,.11,-1)
+	body.rotation.y=PI
 	body.scale=Vector3.ONE*1.25
 	guardian=preload("res://integration/cast/actor.gd").new()
 	body.add_child(guardian)
 	guardian.rotation.y=PI
-	guardian.equip(BOSSES[id],gfx.quality<2)
+	guardian.equip(opponent,gfx.quality<2)
 	guardian.play("Draw")
 	gfx.ground_contact(body)
 	fight.boss_phase_changed.connect(phase_change)
 	fight.animation_requested.connect(animate)
 	fight.visual_effect.connect(effect)
-	enemy=fight.enemy(body,BOSSES[id],[],1.0,240+20*id)
+	enemy=fight.enemy(body,opponent,[],1.0,240+20*id if seal_duel else 85+4*id)
 	feedback = preload("res://integration/combat/feedback.gd").new()
 	fight.add_child(feedback)
 	# Journey already owns the elemental bursts. Do not request a second burst.
@@ -342,17 +448,35 @@ func end_duel(won):
 	feedback.unregister(hero)
 	feedback.unregister(enemy)
 	feedback = null
-	for point in loaded[journey.data.stage].points:
-		if point.get_meta("kind")=="boss": point.show()
+	vault.queue_free()
+	vault=null
+	for tile in loaded.values(): tile.show()
+	gfx.rain.show()
+	gfx.petals.show()
+	gfx.field.show()
+	shoulder.initialized=false
+	champion.set_exploring(true)
+	player.position=threshold
+	player.velocity=Vector3.ZERO
+	player.rotation.y=0
 	if won:
 		journey.data.hp=maxi(1,ceili(hero.hp))
-		notify(journey.act("boss",journey.data.stage))
-		champion.play("Victory")
-	else:
+		if seal_duel: notify(journey.act("boss",entrance_id))
+		else:
+			var token="warden"+str(entrance_id)
+			if token not in journey.data.taken:
+				journey.data.taken.append(token)
+				journey.data.coins+=6
+				notify("Warden defeated. Six coins."+journey.earn(40))
+			else: notify("Sanctum cleared.")
+	elif hero.hp<=0:
 		journey.data.hp=50
 		warp(journey.data.checkpoint)
 		notify("Returned to the shrine.")
-		champion.play("Revive")
+	else:
+		journey.data.hp=maxi(1,ceili(hero.hp))
+		notify("Left the chamber.")
+	entrance_id=-1
 	marker.clear_surfaces()
 	fight.queue_free()
 	fight=null
@@ -378,22 +502,23 @@ func warnings():
 	marker.surface_end()
 
 func _physics_process(dt):
+	if confirm_exit: return
 	var look = pad.orbit(dt)*(shoulder.sensitivity/.0026)
-	if not panel.visible and look!=Vector2.ZERO:
+	if not panel.visible and not journal and look!=Vector2.ZERO:
 		if not fight or not hero.target: yaw -= look.x
 		pitch = clampf(pitch+look.y,.04,.8)
 	evade_delay=maxf(0.,evade_delay-dt)
 	var origin=player.position
 	var v=direction()
+	champion.relaxed_camera=shoulder.reduced
 	if not fight:
 		var heading=champion.global_rotation.y
 		player.rotation.y=yaw
 		champion.global_rotation.y=heading
-		super(dt)
-		if not panel.visible and not Phone.enabled():
-			hud.text+="\n"+champion.ROSTER[selected]+"    1–8 Switch    T Wind    F10 Film    F2 Graphics    Esc Title"
-		if v.length_squared()>.01 and not panel.visible and evade_left<=0:
-			champion.global_rotation.y=atan2(v.x,v.z)
+		if room: room_step(dt,v)
+		else: super(dt)
+		if v.length_squared()>.01 and not panel.visible and not journal and evade_left<=0:
+			champion.global_rotation.y=lerp_angle(heading,atan2(v.x,v.z),1.-exp(-18.*dt))
 	else:
 		tick_world(dt)
 		if hero.target:
@@ -410,7 +535,7 @@ func _physics_process(dt):
 			guardian.play(motion)
 		warnings()
 		hud.text="%s   /   %s    HP %d    %s\n%s    HP %d     Stamina %d     Charge %d\nLMB / RMB Attack    F Guard    C Counter    Space Dodge    Q Skill    R Ultimate    Esc Retreat" % [enemy.id,form,enemy.hp,enemy.move,hero.id,hero.hp,hero.stamina,hero.charge]
-		if Phone.enabled(): hud.text=hud.text.get_slice("\n",0)+"\n"+hud.text.get_slice("\n",1)
+
 		if fight.finished: end_duel(hero.hp>0 and enemy.hp<=0)
 	var speed=player.position.distance_to(origin)/maxf(dt,.0001)
 	if not fight or hero.move=="":
@@ -447,7 +572,7 @@ func verify():
 		await get_tree().create_timer(.28).timeout
 		await snapshot("duel")
 	end_duel(false)
-	assert(journey.data.stage==0 and current(player.position)==8)
+	assert(journey.data.stage==0 and current(player.position)==0)
 	if testing:
 		for id in 8:
 			command(KEY_1+id)

@@ -56,8 +56,9 @@ func marker(kind, title, p):
 	label.text = title
 	label.position.y = 2.5
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.visibility_range_end = 18
-	label.pixel_size = 0.009
+	label.visibility_range_end = 9 if kind in ["npc","herb","chest"] else 18
+	label.pixel_size = .0058
+	label.visibility_range_begin=2.65
 	point.add_child(label)
 	return point
 
@@ -73,6 +74,7 @@ func gate(z):
 func house(x,z,angle=0.0,height=0):
 	var model = pavilion.duplicate()
 	add_child(model)
+	model.set_meta("pavilion",true)
 	model.position = Vector3(x,height,z)
 	model.rotation.y = angle
 	solid(Vector3(x,height+1.5,z),Vector3(5,3,6) if angle else Vector3(6,3,5))
@@ -83,7 +85,7 @@ func tree(x,z,tint):
 	for offset in [Vector3(-1,0,0),Vector3(1,.5,.5),Vector3(0,1.8,-.5)]:
 		block(Vector3(x,h,z)+offset,Vector3(4,2.4,4),tint,false,.21)
 
-func build(id, tint, boss):
+func build(id, tint, _boss):
 	index = id
 	rng.seed = 721+id
 	for span in [[-31,18],[12,56]]:
@@ -105,11 +107,11 @@ func build(id, tint, boss):
 			block(Vector3(x,.3,z),Vector3(37,.6,.45),"66716a",true)
 	gate(-11)
 	marker("shrine","Way shrine",Vector3(3,0,-11))
-	marker("boss",boss,Vector3(0,0,-31))
-	marker("enemy","Lost ronin",Vector3(-4,0,-26))
+
 	for i in 54:
 		var x = rng.randf_range(7,37)*(1 if rng.randf()>.5 else -1)
 		var z = rng.randf_range(-37,37)
+		if index==8 and abs(x)<15 and z< -22: continue
 		if abs(z)<5 or abs(z+19)<5 or (abs(x)<24 and z>-16 and z<23):
 			continue
 		if index==2:
@@ -122,6 +124,9 @@ func build(id, tint, boss):
 	perimeter()
 	details(tint)
 	landmarks(tint)
+	preload("res://world/hearth.gd").mark(self)
+	preload("res://world/hollows.gd").outside(self)
+	preload("res://world/realm.gd").populate(self)
 	navigation_mesh = NavigationMesh.new()
 	navigation_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	navigation_mesh.agent_radius = .5
@@ -257,7 +262,7 @@ func dungeon(title):
 		light.light_color = Color("ffbd78")
 		light.omni_range = 6
 		block(pos,Vector3(.45,.9,.45),"ffbd78",false,.4)
-	marker("enemy","Gate warden",Vector3(-15,0,13))
+
 
 func foothills():
 	# Tessellated low ridges outside the road, with matching walkable surfaces.
@@ -269,7 +274,7 @@ func foothills():
 				for corner in [Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(1,0),Vector2(1,1),Vector2(0,1)]:
 					var u = (i+corner.x)/12.0
 					var v = (j+corner.y)/6.0
-					var h = sin(u*PI)*sin(v*PI)*(1.9+.45*sin(10*u+index))
+					var h = sin(u*PI)*sin(v*PI)*(2.55+.65*sin(10*u+index)+.4*cos(index+v*6))
 					var p = Vector3((9+24*u)*side,h,25+12*(v if side>0 else 1-v))
 					st.set_uv(Vector2(p.x,p.z)/4)
 					st.add_vertex(p)

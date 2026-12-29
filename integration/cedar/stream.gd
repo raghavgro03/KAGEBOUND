@@ -23,7 +23,7 @@ func _activate(tile, active: bool):
 		point.add_to_group(group)
 		if point.has_meta("home"):
 			point.position = point.get_meta("home")
-		if kind in ["herb","chest"]:
+		if kind in ["herb","chest","crystal","berry","timber"]:
 			point.visible = kind+str(tile.index) not in journey.data.taken
 
 func stream(p):

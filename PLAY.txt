@@ -1,37 +1,10 @@
-KAGEBOUND   /   ECLIPSE TRIALS
-Cinematic Wind edition • Desktop prototype
+KAGEBOUND   /   DAWNKEEP     •     PC open world
 
-Extract the whole folder. Keep KAGEBOUND.pck beside the executable.
-On Linux x86-64 run ./KAGEBOUND.x86_64 from the extracted folder.
-If the executable bit was lost, run chmod +x KAGEBOUND.x86_64 first.
-On Windows x64 open KAGEBOUND.exe. The default Forward+ renderer
-needs a modern Vulkan driver. If it fails to start, run Compatibility.bat on
-Windows or ./Compatibility.sh on Linux to try desktop OpenGL 3.3.
+Extract everything together. Run KAGEBOUND.exe on Windows or ./KAGEBOUND.x86_64 on Linux. If Forward+ fails, try the Compatibility launcher in the same folder.
 
-Enter starts or resumes the road trials. J enters the open world.
-Move with WASD, sprint with Shift, aim with the mouse and zoom with the wheel.
-Left-click to slash. Use F to parry, Space to dodge and Q or R for arts.
-Switch heroes with 1–8. E interacts. M shows the map. Esc pauses the road
-or leaves the open world. F5 saves and F9 loads in the open world.
+Choose New journey to start in Hana. Continue restores the most recent save at its bound shrine. Save with F5. F9 loads. Esc opens the exit menu when exploring.
 
-Space or gamepad B dashes in your movement direction. On the road it
-costs 18 spirit. In a duel it costs 20 stamina. While exploring, wait
-0.65 seconds between dashes. T sends a four-second gust toward your goal.
-F7 toggles camera focus. F10 switches between colour and monochrome film.
-
-F4 cycles through four lighting and weather settings.
-  Golden rain     Low sun, mist and rain over reflective stone
-  Lantern night   Moonlight, rain and amber lanterns
-  Clear dawn      Dry weather, with residual puddles drying over time
-  Regional        Day and night follow the clock. Rain depends on the region.
-The lighting override changes the view only. Villagers keep their schedules.
-
-F2 cycles Performance, Balanced, High and Ultra. Start with High.
-High and Ultra on Forward+ add volumetric fog, ambient occlusion, reflections
-and optional focus blur outside combat. Ultra adds indirect lighting.
-Performance mode reduces render resolution, rain and
-local lights, and disables dynamic shadows and the lens pass. Try it first
-on integrated graphics. F3 toggles sound. F6 reduces camera and cloth motion.
-C recenters the road camera. V recenters the open-world view.
-
-Tested with Godot 4.7.2 on Linux. The Windows build is untested.
+Move with WASD and mouse. Shift sprints, Alt walks, Space dashes. Switch heroes with 1–8. E gathers, trades or enters a doorway. J opens your inventory. Learn skills with 1–5 while it is open. B eats berries, C brews, H drinks and I equips Stormfang.
+Use M for shrines and T for guidance. The roads are peaceful. Walk north across the bridge to Dawnkeep, or west then north for Raven hollow. Enter chambers with E. The current seal has a boss and the others have guards.
+In combat, left and right click attack. F guards or parries, C counters, Q casts, R uses the ultimate, L locks on. Esc retreats.
+F2 cycles graphics, F3 sound, F4 weather, F6 reduced motion, F7 focus and F10 monochrome.

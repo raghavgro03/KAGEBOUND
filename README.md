@@ -6,22 +6,21 @@
 | --- | --- |
 | [Raghav Grover](https://github.com/raghavgro03) | `dev/testing` |
 
-## Cinematic Wind edition
+## Dawnkeep • PC open world
+
+Choose **New journey** to start in Hana. Gather supplies, trade at market stalls and explore nine peaceful regions. Cross the northern bridge to visit Dawnkeep or follow the western road north to Raven hollow. Combat begins inside marked chambers.
+
+![Dawnkeep gameplay](docs/realm/gameplay.jpg)
+
+**WASD** moves, **Shift** sprints and **Space** dashes. Press **E** to interact, **J** to manage items and skills, **T** for guidance and **F5** to save. See [PLAY.txt](PLAY.txt) for combat and graphics controls.
+
+### Running from source
 
 Use Godot 4.7.2 with Forward+ on desktop. Open `project.godot` or run
 `./Launch.sh` on Linux. The launcher imports assets on first use. The project
 also has desktop export presets for Linux and Windows x86-64. Use matching
 Godot export templates and include Godot's license and third-party notices
 with distributed builds.
-
-**Enter** starts Road Trials. **J** opens the world. **F4** cycles through
-Golden rain, Lantern night, Clear dawn and Regional. The first three override
-the lighting and weather without changing the quest clock. Regional follows
-the in-game clock and brings rain to regions 1, 2 and 7. **F2** changes
-quality. **Space** or **B** on a controller dashes. **T** points toward the
-next objective, **F6** reduces motion, **F7** toggles focus and **F10**
-switches to monochrome. See [PLAY.txt](PLAY.txt) for controls and
-[CINEMATIC.md](CINEMATIC.md) for measurements and limits.
 
 Use `./Launch.sh --rendering-method gl_compatibility` for the OpenGL fallback.
 

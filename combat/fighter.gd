@@ -7,6 +7,8 @@ var hp: float
 var maximum: float
 var radius := 0.38
 var height := 1.9
+var stamina_regen := 24.0
+var sword_scale := 1.0
 var stamina := 100.0
 var posture := 0.0
 var charge := 0.0
@@ -51,7 +53,7 @@ func tick(dt):
 	for key in ["parry","counter","stun","roll","ward","cooldown"]:
 		set(key, maxf(0, get(key) - dt))
 	if move == "" and not guard and stun <= 0 and roll <= 0:
-		stamina = minf(100, stamina + 24 * dt)
+		stamina = minf(100, stamina + stamina_regen * dt)
 		posture = maxf(0, posture - 18 * dt)
 
 func forward():

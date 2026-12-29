@@ -148,7 +148,7 @@ func _physics_process(delta):
 	tick_world(delta)
 	if not player:
 		return
-	if panel.visible:
+	if panel.visible or journal:
 		display(delta)
 		return
 	var v = player.basis*Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized()
@@ -176,7 +176,8 @@ var note = ""
 var timer = 0.0
 var journal = false
 const LINES = {
-	"merchant":"Ume's stock   1 Buy tonic (4)    2 Sell herb (3)",
+	"elf":"1   Sell cedar for 5 coins       2   Swap crystal for iron and tonic",
+	"merchant":"Trading post   1 Buy tonic (4)    2 Sell herb (3)",
 	"smith":"Two iron and six coins. Shall I forge Stormfang?   1 Forge",
 	"healer":"Rest here for two coins.   1 Heal",
 	"elder":"The fever spreads. Will you gather herbs?   1 For coin    2 For remedies",
@@ -226,8 +227,13 @@ func load_latest():
 			return
 	notify("No compatible snapshot found.")
 
+func trade_role(vendor):
+	var role=vendor.get_meta("role")
+	return "elf" if role=="merchant" and vendor.get_meta("elf",false) else role
+
 func command(key):
 	if key==KEY_M:
+		journal=false
 		panel.visible = not panel.visible
 		focus = null
 		return
@@ -247,9 +253,10 @@ func command(key):
 			notify(journey.act(kind,point.get_meta("region")))
 	elif key in [KEY_1,KEY_2] and is_instance_valid(focus):
 		if focus==nearby():
-			notify(journey.act(focus.get_meta("role"),focus.get_meta("region"),key-KEY_1+1))
+			notify(journey.act(trade_role(focus),focus.get_meta("region"),key-KEY_1+1))
 		focus = null
 	elif key==KEY_J:
+		focus=null
 		journal = not journal
 	elif key==KEY_F5:
 		notify("Snapshot saved." if journey.save_new()!="" else "Save failed.")
@@ -257,15 +264,15 @@ func command(key):
 		load_latest()
 	elif key==KEY_R:
 		warp(journey.data.checkpoint)
-	elif key in [KEY_C,KEY_H,KEY_I]:
-		notify(journey.act({KEY_C:"craft",KEY_H:"drink",KEY_I:"equip"}[key]))
+	elif key in [KEY_C,KEY_H,KEY_I,KEY_B]:
+		notify(journey.act({KEY_C:"craft",KEY_H:"drink",KEY_I:"equip",KEY_B:"eat"}[key]))
 
 func tick_world(delta):
 	var d = journey.data
 	d.hour = fmod(d.hour+delta/15,24)
 	for tile in loaded.values():
 		for point in tile.points:
-			if point.has_meta("home"):
+			if point.has_meta("home") and not point.get_meta("stationary",false):
 				var home = point.get_meta("home")
 				var dest = home
 				if d.hour<6 or d.hour>=19:
@@ -273,39 +280,46 @@ func tick_world(delta):
 					dest.z += 1.5
 				elif d.hour>=12 and d.hour<14:
 					dest.z -= 3
+				var dist=point.position.distance_to(dest)
 				point.position = point.position.move_toward(dest,delta)
-			elif point.get_meta("kind") in ["chest","herb"]:
+				var outfit=point.get_node_or_null("Costume")
+				if outfit and outfit.exploring:
+					if dist>.02: outfit.rotation.y=atan2(dest.x-point.position.x,dest.z-point.position.z)
+					else: outfit.rotation.y=-sign(home.x)*PI/2
+					outfit.locomotion(1. if dist>.02 else 0.,delta)
+			elif point.get_meta("kind") in journey.LOOT:
 				point.visible = point.get_meta("kind")+str(tile.index) not in d.taken
+		if tile.index==current(player.position) and tile.index not in d.explored:
+			var bonus=journey.discover(tile.index)
+			notify(NAMES[tile.index]+bonus)
 
 func display(delta):
 	var d = journey.data
 	timer -= delta
 	var id = current(player.position)
-	var bearing = ["N","NE","E","SE","S","SW","W","NW"][posmod(roundi(-player.rotation.y/(PI/4)),8)]
-	var lines = PackedStringArray()
+	hud.visible=not journal and (phone_mode or not has_method("start_duel"))
+	if journal: return
+	var lines=PackedStringArray()
 	if panel.visible:
-		lines.append("KAGEBOUND\nTravel to a bound shrine\n")
+		lines.append("WAY SHRINES    /    M to close")
 		for i in 9:
 			panel.get_child(i).modulate = Color("66ffff") if i==id else Color("ffcc60") if i in d.visited else Color("dddddd")
 			lines.append("%d   %s   %s" % [i+1,NAMES[i],"◆" if i==id else "●" if i in d.visited else "–"])
-		lines.append("\n◆ Here     ● Bound     – Locked")
+		lines.append("\n1–9   Travel to a bound shrine")
 	else:
-		lines.append("%s    %02d:00    HP %d    %d coins" % [NAMES[id]+"    "+bearing,int(d.hour),d.hp,d.coins])
-		lines.append("The Eight Seals   •   Seek "+BOSSES[d.stage]+" at "+NAMES[d.stage] if d.stage<8 else "Dawn restored")
-		if not phone_mode: lines.append("M Map    J Journal & pack    E Interact    F4 Weather    F5 Save    F9 Load    R Return")
-		if journal:
-			lines.append("\nBeyond each red gate, cross the bridge and touch the seal.")
-			lines.append("Fever in Hana   /   "+["Speak to Genzo","Bring Genzo two herbs","Complete"][d.medicine])
-			lines.append("River Crossing   /   "+["Find Tomoe","Recover cave iron in Lost Souls and return","Complete"][d.river])
-			lines.append("Herbs %d    Iron %d    Tonics %d    Blade %s" % [d.herbs,d.ore,d.tonic,"equipped" if d.equipped else "packed" if d.blade else "none"])
-			if not phone_mode: lines.append("C Brew (2 herbs)    H Drink    I Equip or stow    Shift Sprint")
-		var point = nearby()
+		var bearing=["N","NE","E","SE","S","SW","W","NW"][posmod(roundi(-player.rotation.y/(PI/4)),8)]
+		lines.append("%s   /   %s    %02d:00" % [NAMES[id],bearing,int(d.hour)])
+		lines.append("Lv %d    %d HP    %d coins    %d XP"%[journey.level(),d.hp,d.coins,d.xp])
+		lines.append("Seek %s   •   %s" % [BOSSES[d.stage],NAMES[d.stage]] if d.stage<8 else "Dawn restored   •   Eight seals")
+		var point=nearby()
 		if point:
-			lines.append(("\nInteract   " if phone_mode else "\nE   ")+point.get_meta("title"))
+			var kind=point.get_meta("kind")
+			var prompt=point.get_meta("title")
+			if kind=="entrance":
+				prompt="Enter "+prompt+"   /   Fight "+(BOSSES[id] if id==d.stage else "a warden")
+			lines.append(("Interact   " if phone_mode else "E    ")+prompt)
 		if is_instance_valid(focus) and point==focus:
-			lines.append(LINES[focus.get_meta("role")])
-		else:
-			focus = null
-	if timer>0:
-		lines.append(note)
-	hud.text = "\n".join(lines)
+			lines.append(LINES[trade_role(focus)])
+		else: focus=null
+	if timer>0 and note!="": lines.append(note)
+	hud.text="\n".join(lines)

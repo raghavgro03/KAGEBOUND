@@ -55,8 +55,22 @@ static func dress_npcs(tile):
 		for node in point.get_children():
 			if node is MeshInstance3D:
 				node.hide()
-		var actor = costume(point,roles[point.get_meta("role")])
+		var actor = costume(point,"Hana" if point.get_meta("elf",false) and tile.index%2==0 else roles[point.get_meta("role")])
 		actor.rotation.y = -sign(point.position.x)*PI/2
+		if actor.has_method("set_exploring"): actor.set_exploring(true)
+		if point.get_meta("elf",false):
+			var ears=BoneAttachment3D.new()
+			actor.rig.add_child(ears)
+			ears.bone_name="Head"
+			var art=preload("res://world/realm_mesh.gd")
+			if not art.cache.has("Ears"):
+				var m=art.new()
+				for side in [-1,1]:
+					var p=Vector3(side*.093,.086,0)
+					m.stem(p,p+Vector3(side*.099,.11,.06),.041,.002,"e4aa83",6)
+					m.oval(p+Vector3(side*.015,-.055,0),Vector3(.013,.034,.013),"50e8cc",6,4)
+				m.finish("Ears")
+			art.put(ears,"Ears",Vector3.ZERO,0.,15.)
 
 func action(body,clip):
 	var actor = body.get_node_or_null("Costume")

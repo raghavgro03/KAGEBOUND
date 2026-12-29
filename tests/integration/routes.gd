@@ -74,7 +74,7 @@ func run():
 	assert(j.champion.visible and j.shoulder.length_m>2.8)
 	assert(j.find_children("*","Camera3D",true,false).size()==1)
 	assert(j.find_children("*","DirectionalLight3D",true,false).size()==1)
-	assert(j.find_children("*","CanvasLayer",true,false).size()==1)
+	assert(j.find_children("*","CanvasLayer",true,false).size()==2)
 	var skies=j.find_children("*","WorldEnvironment",true,false)
 	assert(skies.size()==1 and skies[0].environment==j.camera.environment)
 	assert(j.camera.environment==j.gfx.env)
@@ -125,7 +125,10 @@ func run():
 	print("RIGGED PARRY PASS")
 	ev.keycode = KEY_ESCAPE
 	j._input(ev)
+	assert(j.confirm_exit)
+	ev.keycode=KEY_Q
+	j._input(ev)
 	await scene_changed
-	assert(current_scene.state=="title")
+	assert(current_scene.scene_file_path=="res://realm.tscn")
 	print("TITLE / RELOAD / JOURNEY PASS")
 	quit()

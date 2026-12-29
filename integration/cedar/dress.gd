@@ -27,7 +27,7 @@ static func tile(region,tint,surfaces):
 	road_material.albedo_color = Color(wear[region.index])
 	road_material.roughness = .28 if region.index in [0,2,3,4] else .84
 	for node in region.get_children():
-		if node.get_class()=="Node3D" and node!=kit and node.find_children("*","MeshInstance3D",true,false).size()>0:
+		if node.has_meta("pavilion"):
 			kit.home(node.position,node.rotation.y)
 			node.hide()
 		if not node is MeshInstance3D: continue

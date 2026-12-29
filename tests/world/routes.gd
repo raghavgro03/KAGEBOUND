@@ -31,7 +31,7 @@ func run():
 			scene.player.position = p+Vector3(0,.1,-31)
 			var before = scene.journey.data.stage
 			scene.command(KEY_E)
-			assert(scene.journey.data.stage==before+int(before==id))
+			assert(scene.journey.data.stage==before) # only an interior victory grants a seal
 		print("Route ",id," OK")
 	scene.stream(scene.center(3))
 	assert(not scene.loaded.has(2))
