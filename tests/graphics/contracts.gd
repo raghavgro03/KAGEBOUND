@@ -18,6 +18,11 @@ func run():
 	var points: Array[Transform3D] = [Transform3D.IDENTITY]
 	var batch = gfx.grass_patch(points)
 	root.add_child(batch)
+	var neighbor = gfx.grass_patch(points)
+	root.add_child(neighbor)
+	assert(batch.multimesh.mesh == neighbor.multimesh.mesh)
+	assert(batch.multimesh != neighbor.multimesh)
+	neighbor.free()
 	for tier in 3:
 		gfx.set_quality(tier)
 		assert(lamp.shadow_enabled == (tier > 0))
@@ -59,10 +64,12 @@ func run():
 	assert(gfx.surfaces.terrain.get_shader_parameter("mapped"))
 	gfx.set_ground(null,null,null)
 	assert(not gfx.surfaces.terrain.get_shader_parameter("mapped"))
+	for i in 3: await process_frame
 	batch.free()
 	assert(gfx.patches.is_empty())
 	gfx.bind(camera,lamp)
 	assert(not gfx.cinematic)
 	assert(gfx.env.sky.sky_material == gfx.clouds)
+	for i in 3: await process_frame
 	print("PASS profile, regions, material interface, wind, LOD and rebind")
 	quit()
