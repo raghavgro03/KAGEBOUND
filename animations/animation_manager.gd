@@ -116,3 +116,16 @@ func socket_world(socket: StringName) -> Transform3D:
 			return rig.global_transform * rig.get_bone_global_pose(index)
 	push_error("Missing socket %s" % socket)
 	return Transform3D.IDENTITY
+
+# Retiming a loop must preserve its phase and never override an action or hold.
+# The forest set has one walk clip. Limit cadence until run clips are available.
+func update_walk_speed(metres_per_second: float, dt: float) -> void:
+	if not forest or not player or player.current_animation != &"Walk":
+		return
+	if player.speed_scale <= 0 or not player.is_playing() or dt <= 0:
+		return
+	var rate := player.get_playing_speed() / player.speed_scale
+	var goal := clampf(metres_per_second / 3.6, .78, 1.65)
+	var next := lerpf(rate,goal,1.0-exp(-14.0*dt))
+	if absf(rate-goal) > .001:
+		player.play(&"Walk",0.0,next)
