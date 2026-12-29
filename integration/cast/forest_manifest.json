@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "adapter_base": "f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6",
   "host": "res://integration/cast/actor.gd",
   "root_motion": false,
@@ -191,6 +191,54 @@
     "Sprint": {
       "seconds": 0.5,
       "loop": true
+    },
+    "RoamDash0": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash1": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash2": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash3": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash4": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash5": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash6": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamDash7": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "RoamIdle": {
+      "seconds": 3.2,
+      "loop": true
+    },
+    "RoamJog": {
+      "seconds": 0.66667,
+      "loop": true
+    },
+    "RoamSprint": {
+      "seconds": 0.53333,
+      "loop": true
+    },
+    "RoamWalk": {
+      "seconds": 1,
+      "loop": true
     }
   },
   "assets": [
@@ -199,7 +247,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Akio.glb",
-      "sha256": "e11d890761a9016130c1ce3f9d60526b3d9bc664aec2252ba99018c7aed529de",
+      "sha256": "3af849b998a7c48fca783b78df7e33c9e4ac83dc3379bca00e2fefba38cb83df",
       "atlas_px": 2048,
       "vertices": 41591,
       "triangles": 63828
@@ -209,7 +257,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Akio_low.glb",
-      "sha256": "797b3aa71d66454f7b287ce1b2394511ec8dcaf5d8daa70da1917c59d3ba020a",
+      "sha256": "7130556b7d3e64c0abcd6783bd6c48db9d095150db083f0a60015d07f2128604",
       "atlas_px": 512,
       "vertices": 25286,
       "triangles": 37608
@@ -219,7 +267,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Aya.glb",
-      "sha256": "28b44b13fa3a303d0027dbc0534d9a1aa07a98cd215f1ab718682bcef930c3b1",
+      "sha256": "99056e3a6edd22430e084eb11137df051095b03624eb8b897d2c5753e92def2c",
       "atlas_px": 2048,
       "vertices": 42543,
       "triangles": 65508
@@ -229,7 +277,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Aya_low.glb",
-      "sha256": "f1c20ad2a9ab9e9154fb59c204a41efa6064bbcc4ba333f68fe74054413373ae",
+      "sha256": "4ad790825bf16f5f37e2490d2727bd22cc861f62d88349cb0c1b5fae282ef9f2",
       "atlas_px": 512,
       "vertices": 25569,
       "triangles": 38088
@@ -239,7 +287,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Daichi.glb",
-      "sha256": "5b543514a78b38b22dffef92a967f3ba46ad6a6d751fa034dbb9177891a4a2b5",
+      "sha256": "c63cc9cf81410b26c350fc0900721f4db45ba6bb0256496e83f19a33afd75504",
       "atlas_px": 2048,
       "vertices": 42092,
       "triangles": 64356
@@ -249,7 +297,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Daichi_low.glb",
-      "sha256": "8aed7684ce682a1ccee3aa5b68e3577fc9ce35a9d1f862a8879c194a0841d15b",
+      "sha256": "4c672a36c6b768cc474d7bbd7d604081caa9a9a12737b7e68023d482529b2794",
       "atlas_px": 512,
       "vertices": 25492,
       "triangles": 37776
@@ -259,7 +307,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Goro.glb",
-      "sha256": "c675e4f5d1e84f02b7e032cd8139ed839c3e0346734433eb62bac905b5ec4e4a",
+      "sha256": "61f75a13efcfaab58712598ffdbe27f57050a46187f0309164e7ecc45d4eeb1d",
       "atlas_px": 2048,
       "vertices": 42543,
       "triangles": 65076
@@ -269,7 +317,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Goro_low.glb",
-      "sha256": "bb80bd234b9dd1ceeb90288bdb42dd9b80a9b9a12e04c022b8f0e50ea416b2d8",
+      "sha256": "5037e6c34f9bb0388cd80c0b076fb52f726c4753e15494144bfe9e84aecb0af0",
       "atlas_px": 512,
       "vertices": 25666,
       "triangles": 38016
@@ -279,7 +327,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Hana.glb",
-      "sha256": "bf1f813ba260ee23930b404ee49d59f7309154c389a7760f60a40081aef30f3b",
+      "sha256": "3260d973bce84d9e0ee6923bdbe7adab8a462b2168c73b1b9c12feba2c588f82",
       "atlas_px": 2048,
       "vertices": 42543,
       "triangles": 65508
@@ -289,7 +337,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Hana_low.glb",
-      "sha256": "e59442ff5a1d7c9d97a540c11f9bc83ec37444451f50abc231e0d64b3eb0c445",
+      "sha256": "bd6bda2c50d9f3a17d8279164d937717c583aaf127869d7cce4e02e4f30ee9d3",
       "atlas_px": 512,
       "vertices": 25569,
       "triangles": 38088
@@ -379,7 +427,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Ren.glb",
-      "sha256": "f63810732a73dc9cd9b182c57f5539502c3252021dc06210f84573dbf4e450c8",
+      "sha256": "45bb9f4c3ff62a8d3b05af7c39e7f30da33b25a106533776a527998a3baf7df5",
       "atlas_px": 2048,
       "vertices": 40848,
       "triangles": 62676
@@ -389,7 +437,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Ren_low.glb",
-      "sha256": "23ebf1fd1ecee361860ac726e3f2abef0708e94e64a35dca7a6cacbdeae87534",
+      "sha256": "f32ab52b4d6d4ba104bc8b2cc71567da7156d560f3ef8bd0214bc0eb7ac6eba3",
       "atlas_px": 512,
       "vertices": 25028,
       "triangles": 37272
@@ -499,7 +547,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Sora.glb",
-      "sha256": "6583815907ec2f5497421a639d16cc788ebeb51b933e10244d1edde775f7cf2d",
+      "sha256": "413bb5f85b3515bb0a62bf3c26ccbc9cdb730f0d0aa7a8af3682f0db7d06ef3d",
       "atlas_px": 2048,
       "vertices": 42016,
       "triangles": 64404
@@ -509,7 +557,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Sora_low.glb",
-      "sha256": "ca30b833bde8bb0fb1646de7967370f9b433455ba018ebef431c03462a5ed2c1",
+      "sha256": "99a9a5abfee7746d08095a827da814b17f0c2cc1e440276a1bf4d0a02909c2b5",
       "atlas_px": 512,
       "vertices": 25461,
       "triangles": 37788
@@ -559,7 +607,7 @@
       "lod": "high",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Yuki.glb",
-      "sha256": "993ccc57f29135f30249750f5720b8d8291ddb102914471fd1364635b958a00f",
+      "sha256": "982bd9367c816d83d4faa17e6ac569fdb41ab33044937dfc32a64609b9b4235e",
       "atlas_px": 2048,
       "vertices": 44031,
       "triangles": 67588
@@ -569,7 +617,7 @@
       "lod": "low",
       "source": "blender/human/forest.py",
       "destination": "integration/cast/Yuki_low.glb",
-      "sha256": "507e21f50fcec04f7ce74f8b2a7e692a68269d1c123d3bb5ebb45f38cc57eac2",
+      "sha256": "76d74b6cc1fb16e506026eb23eddad8ab04d13f8d7a629365666bdd40b91674e",
       "atlas_px": 512,
       "vertices": 26099,
       "triangles": 38664
@@ -595,5 +643,34 @@
     "Sakuya": 1.92,
     "Rengan": 2.04,
     "Shion": 2.02
+  },
+  "exploration": {
+    "actors": [
+      "Ren",
+      "Aya",
+      "Goro",
+      "Sora",
+      "Yuki",
+      "Daichi",
+      "Hana",
+      "Akio"
+    ],
+    "loops": [
+      "RoamIdle",
+      "RoamWalk",
+      "RoamJog",
+      "RoamSprint"
+    ],
+    "dash": [
+      "RoamDash0",
+      "RoamDash1",
+      "RoamDash2",
+      "RoamDash3",
+      "RoamDash4",
+      "RoamDash5",
+      "RoamDash6",
+      "RoamDash7"
+    ],
+    "stance": "sheathed at left hip, independent arm swing"
   }
 }

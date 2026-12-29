@@ -12,17 +12,77 @@ var forest = false
 var height_m := 1.8
 static var heights: Dictionary = {}
 var speed_now := 0.0
+const FREE_LOOPS := ["RoamIdle", "RoamWalk", "RoamJog", "RoamSprint"]
+var exploring := false
+var bank := 0.
+var relaxed_camera := false
+var last_heading := Vector3.ZERO
+var neutral := Basis.IDENTITY
+
+# Only the visual child banks into a turn. Body collision, locks and hit tests
+# continue to use the host transform.
+func _process(dt):
+	super(dt)
+	if not exploring or not model or not is_inside_tree() or dt<=0: return
+	var facing = -global_basis.z.slide(Vector3.UP).normalized()
+	var yaw_rate = 0.
+	if not last_heading.is_zero_approx() and not facing.is_zero_approx():
+		yaw_rate = last_heading.signed_angle_to(facing,Vector3.UP)/dt
+	last_heading=facing
+	var weight=clampf(speed_now/8.,0.,1.)
+	var target = clampf(yaw_rate*.03,-.115,.115)*weight
+	if player.current_animation not in FREE_LOOPS or relaxed_camera: target=0.
+	bank=lerpf(bank,target,1.-exp(-10.*dt))
+	model.basis=neutral*Basis(Vector3.BACK,bank)
+
+func set_exploring(active: bool):
+	exploring=active
+	if not forest or not player: return
+	bank=0.
+	last_heading=Vector3.ZERO
+	speed_now=0.
+	model.basis=neutral
+	var stance = "RoamIdle" if active and player.has_animation("RoamIdle") else "Idle"
+	# Swap at the doorway, without interpolating through the body from
+	# hip-mounted weapon space to a two-hand attack pose.
+	player.play(stance,0.)
+	player.advance(0.)
+
+func roam(speed: float, dt: float):
+	var current=player.current_animation
+	if player.is_playing() and current not in FREE_LOOPS:
+		return
+	var next = "RoamIdle" if speed<.15 else ("RoamWalk" if speed<2.5 else ("RoamJog" if speed<6.7 else "RoamSprint"))
+	var gait_speed = {"RoamWalk":1.6,"RoamJog":5.,"RoamSprint":9.}.get(next,0.)
+	var cadence=clampf(speed/gait_speed,.60,1.38) if gait_speed>0. else 1.
+	if current!=next or not player.is_playing():
+		var phase = 0.
+		if current in FREE_LOOPS and current!="RoamIdle":
+			phase=player.current_animation_position/player.current_animation_length
+		player.play(next,.18 if next=="RoamIdle" else .12,cadence)
+		if phase>0. and next!="RoamIdle":
+			player.seek(player.current_animation_length*phase,true)
+	elif gait_speed>0.:
+		var rate=player.get_playing_speed()/player.speed_scale
+		if absf(rate-cadence)>.002:
+			player.play(next,0.,lerpf(rate,cadence,1.-exp(-16.*dt)))
+
 
 # Rig forward is -Z in the mesh frame, after both adapter turns.
 func dash(direction: Vector3, seconds: float):
 	var local := model.global_basis.orthonormalized().inverse()*direction
 	var slice := posmod(roundi(atan2(local.x,-local.z)*4.0/PI),8)
-	perform("Dash%d"%slice,seconds,.034)
+	var name_dash="RoamDash%d"%slice
+	if not exploring or not player.has_animation(name_dash): name_dash="Dash%d"%slice
+	perform(name_dash,seconds,.034)
 
 func locomotion(speed: float, dt: float):
 	if not forest or not player or player.speed_scale<=0:
 		return
 	speed_now=speed
+	if exploring and player.has_animation("RoamIdle"):
+		roam(speed,dt)
+		return
 	var clip = player.current_animation
 	if player.is_playing() and clip not in LOOPS and not (clip=="Brake" and speed>.25):
 		return
@@ -41,6 +101,7 @@ func locomotion(speed: float, dt: float):
 		player.play(next,0.,rate)
 
 func wind(field, reduced):
+	relaxed_camera=reduced
 	if tailoring: tailoring.set_shader_parameter("rain",field.weather)
 	if not mantle_material: return
 	var local = global_basis.inverse()*Vector3(field.wind_direction.x,0,field.wind_direction.y)
@@ -94,6 +155,7 @@ func equip(character:String,low:=false) -> bool:
 	model = scene.instantiate()
 	add_child(model)
 	model.rotation.y += PI
+	neutral=model.basis
 	player = model.find_children("*","AnimationPlayer",true,false)[0]
 	rig = model.find_children("*","Skeleton3D",true,false)[0]
 	tailoring=null
@@ -108,9 +170,12 @@ func equip(character:String,low:=false) -> bool:
 		rig.add_child(preload("res://integration/cast/plant.gd").new())
 		add_mantle()
 	player.animation_finished.connect(_finished)
-	for clip in LOOPS:
+	for clip in LOOPS+FREE_LOOPS:
 		if player.has_animation(clip):
 			player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	if exploring:
+		set_exploring(true)
+		return true
 	return play("Idle")
 
 func play(clip:StringName) -> bool:
@@ -119,6 +184,8 @@ func play(clip:StringName) -> bool:
 		if tailoring: tailoring.set_shader_parameter("fury",1.)
 	if not forest:
 		return super.play(clip)
+	if exploring and clip in ["Idle","Walk","Jog","Sprint"] and player.has_animation("Roam"+String(clip)):
+		clip=StringName("Roam"+String(clip))
 	var key = "Finish" if String(clip).ends_with("Ultimate") else MOTIONS.get(clip,clip)
 	if not player.has_animation(key):
 		return false
