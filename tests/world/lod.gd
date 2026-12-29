@@ -60,6 +60,8 @@ func run():
 				for g in kit.get_children():
 					var lod = g.get_meta("lod")
 					var key = g.get_meta("piece")
+					require((g.visibility_range_end_margin==0)==(lod==0),"outer cull margin")
+					require(g.visibility_range_begin_margin==0,"paired switch margin")
 					if lod==0:
 						near[key]=g
 					if lod==1:
