@@ -67,3 +67,16 @@ done
 ```
 
 The camera and replay checks are headless. Render checks require a display. The clip driver advances combat at fixed 30 Hz and saves 60 PNG frames in user data. The benchmark measures 30 completed road orbit frames after warm-up. It freezes physics for a repeatable viewpoint and excludes scene loading. Peak static allocation comes from Godot and excludes driver memory. Use a target GPU and an interactive playthrough for release sign-off.
+
+### Controlled movement check
+
+For repeatable Low runs with physics active, use the optional strafe mode below in an imported disposable checkout. It alternates A and D near spawn for 60 seconds and keeps the road player outside sentry range at z = 10.6 m. Campaign measurements now fail if gameplay ends early. The original four-direction route remains available without the strafe argument.
+
+```sh
+export XDG_DATA_HOME="$(mktemp -d)"
+for route in campaign journey; do
+  godot --audio-driver Dummy --disable-vsync --resolution 1920x1080 -s tests/integration/moving.gd -- "$route" strafe
+done
+```
+
+The right stick has a radial dead zone and a quadratic response capped at full deflection. Brackets adjust mouse and stick sensitivity. Press R3 to recenter.

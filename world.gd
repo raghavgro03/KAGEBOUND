@@ -644,7 +644,7 @@ func walk(p,moving):
  p.get_node("right").rotation.x=-a
 func _physics_process(dt):
  if state!="play": return
- var look=pad.orbit(dt)
+ var look=pad.orbit(dt)*(shoulder.sensitivity/.0026)
  if cinematic<=0 and look!=Vector2.ZERO:
   yaw=wrapf(yaw-look.x,-PI,PI)
   pitch=clampf(pitch+look.y,.065,.65)

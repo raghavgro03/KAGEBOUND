@@ -60,11 +60,21 @@ func gait(body,walking,running=false):
 		return
 	player.play(next,.16)
 
+var last_hero_position := Vector3.ZERO
+
 func update(game):
 	gfx.cinematic.region = game.stage
 	gfx.focus(game.shoulder.length_m+4,game.shoulder.tracking and not game.shoulder.reduced)
 	var hero = game.hero
-	gait(hero,game.move_dir().length_squared()>.01,Input.is_key_pressed(KEY_SHIFT))
+	var dt=game.get_physics_process_delta_time()
+	var travel=hero.position-last_hero_position
+	last_hero_position=hero.position
+	travel.y=0
+	var speed=travel.length()/dt
+	var moving=speed>.1 and speed<20 and game.move_dir().length_squared()>.01
+	gait(hero,moving,Input.is_key_pressed(KEY_SHIFT))
+	if moving:
+		hero.get_node("Costume").update_walk_speed(speed,dt)
 	for foe in game.foes:
 		var body = foe.p
 		var distance = body.position.distance_to(hero.position)

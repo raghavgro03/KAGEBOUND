@@ -45,3 +45,16 @@ The final orbit frame changed from 247,620 to 164,468 primitives on Low (95 to 9
 Headless checks passed for restart, campaign, road controls, all eight duels, nine layout snapshots, 24 directed navigation seams with floor and marker checks, reload, controller event injection, shoulder sweep, horizon, reduced motion, focus and recenter. The standalone world suite passed quest, shrine, hidden route, legacy stage file, round-trip and invalid version checks on isolated data. The headless combined survey took 498 ms for Hana setup and up to 26.913 ms per first region stream. These timings exclude rendering.
 
 Combat passed 167 checks plus 51 combined replays with 114 confirmations and zero failures. The Kuroha test observed one parry cue, freeze and release, then Cut1 through Cut3. Combined checks covered 38 GLB hashes and 76 motion samples across actors, LODs and sampling rates. Standalone validation covered 32 skins. The graphics demo passed weather, all eight elements and cleanup. Final logs were scanned for engine and script errors. No player data was used.
+
+## Five-branch follow-up
+
+The combined starting point for this pass was f87a7ea976a05a8b837f7d62c3def8136163f2b4. Keep the controller event mapping in pad.gd. Look sensitivity applies to mouse and stick input. Use the optional strafe mode in tests/integration/moving.gd for a controlled 60-second Low measurement.
+
+| Source revision | Adapter | Contract |
+| --- | --- | --- |
+| dev/animations 0ef7c7addfe28e86ce77492e98f54d110247b173 | integration/cast/actor.gd | Call update_walk_speed only for measured travel during Walk. Preserve phase, one-shot actions and visual holds. The clipped speed range is a presentation compromise for the single walk cycle. |
+| dev/graphics be3ef65b74d62b9c0269817a92020e1117b04506 | integration/light/grass.gd | One immutable blade mesh, independent patch transforms, density and materials. |
+| dev/world 0d3b932b079583095275f37b135ea97129c27bd8 | integration/cedar/scenery.gd | Apply hysteresis only to outer culling. Leave both sides of the paired transition at zero margin. |
+| dev/combat 5547c0953634c753be7b5a59b7b2ee4cc94c3e4c | integration/combat/feedback.gd | Scale each block duration before retaining the strongest outstanding hold. No simulation or damage changes. |
+
+No new assets were imported in this follow-up. In the standalone Compatibility graphics contract test, replacing the sky twice before a frame rendered produced two texture leak errors at shutdown. The rendered lifecycle test now lets each profile draw before rebinding. Immediate rebinding remains an open issue.

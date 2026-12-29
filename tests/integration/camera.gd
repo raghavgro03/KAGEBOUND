@@ -42,5 +42,16 @@ func run():
 	rig.tracking = true
 	for i in 60: rig.follow(camera,actor,0,.21,3,.016,false,target)
 	assert(camera.position.x < -2 and actor.rotation==Vector3.ZERO)
+	assert(camera.is_position_in_frustum(target.position+Vector3.UP*1.5))
+	assert(camera.is_position_in_frustum(actor.position+Vector3.UP))
+	var pad=preload("res://integration/pad.gd").new()
+	pad.look=Vector2(.1,.1)
+	assert(pad.orbit(.1)==Vector2.ZERO)
+	pad.look=Vector2(.8,.6)
+	var frame=pad.orbit(1.0/60)
+	assert(frame.x>0 and frame.y>0)
+	assert((frame*2).is_equal_approx(pad.orbit(1.0/30)))
+	pad.look=Vector2.ONE
+	assert(is_equal_approx(frame.length(),pad.orbit(1.0/60).length()))
 	print("CAMERA PASS")
 	quit()

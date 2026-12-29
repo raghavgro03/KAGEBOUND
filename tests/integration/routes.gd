@@ -8,6 +8,12 @@ func run():
 	root.add_child(main)
 	current_scene = main
 	assert(main.state=="title")
+	assert(main.cam.environment==main.visuals.gfx.env)
+	for kind in ["Camera3D","DirectionalLight3D","CanvasLayer"]:
+		assert(main.find_children("*",kind,true,false).size()==1)
+	var patches = main.visuals.gfx.patches
+	assert(patches.size()>=2 and patches[0].multimesh!=patches[1].multimesh)
+	assert(patches[0].multimesh.mesh==patches[1].multimesh.mesh)
 	for road in main.land.get_children():
 		var paving = 0
 		for part in road.get_children():
@@ -26,6 +32,7 @@ func run():
 		for b in art.get_children():
 			if b.get_meta("piece","")=="Roof":
 				roofs+=1
+				assert((b.visibility_range_end_margin==0)==(b.get_meta("lod")==0))
 				if b.get_meta("lod")==0:
 					assert(b.visible!=low)
 				else:
@@ -34,11 +41,25 @@ func run():
 	main.visuals.gfx.set_wind(Vector2(0,1),1.25)
 	for surface in ["foliage","canopy","water"]:
 		assert(main.visuals.gfx.surfaces[surface].get_shader_parameter("wind_dir")==Vector2(0,1))
+	var costume=main.hero.get_node("Costume")
+	assert(costume.play("Walk"))
+	costume.player.advance(.2)
+	var phase=costume.player.current_animation_position
+	costume.update_walk_speed(7,.1)
+	assert(costume.player.get_playing_speed()>1)
+	assert(is_equal_approx(phase,costume.player.current_animation_position))
+	costume.play("Idle")
 	main.key(KEY_ENTER)
 	main.key(KEY_F7)
 	assert(main.shoulder.tracking and main.yaw==0)
 	main.key(KEY_C)
 	assert(not main.shoulder.tracking)
+	var pad=InputEventJoypadButton.new()
+	pad.button_index=JOY_BUTTON_RIGHT_STICK
+	pad.pressed=true
+	main.yaw=1.2
+	main._input(pad)
+	assert(main.yaw==0 and main.distance==3)
 	main.strike(1,.1)
 	assert(main.shoulder.kick==0)
 	main.strike(1,10)
@@ -53,17 +74,30 @@ func run():
 	assert(j.champion.visible and j.shoulder.length_m>2.8)
 	assert(j.find_children("*","Camera3D",true,false).size()==1)
 	assert(j.find_children("*","DirectionalLight3D",true,false).size()==1)
+	assert(j.find_children("*","CanvasLayer",true,false).size()==1)
+	var skies=j.find_children("*","WorldEnvironment",true,false)
+	assert(skies.size()==1 and skies[0].environment==j.camera.environment)
+	assert(j.camera.environment==j.gfx.env)
+	assert(j.champion.model.scene_file_path.begins_with("res://integration/cast/Ren"))
 	var ev = InputEventKey.new()
 	ev.keycode = KEY_V
 	ev.pressed = true
 	j.zoom = 6
 	j._input(ev)
 	assert(j.zoom==3.0)
+	j.zoom=5
+	j._input(pad)
+	assert(j.zoom==3 and not j.shoulder.tracking)
+	pad.pressed=false
+	j.zoom=4
+	j._input(pad)
+	assert(j.zoom==4)
 	j.player.position = j.center(0)+Vector3(0,.05,-29)
 	j.stream(j.player.position)
 	for i in 3: await physics_frame
 	j.command(KEY_E)
 	assert(j.fight and j.enemy.id=="Kuroha")
+	assert(j.fight.contact_confirmed.get_connections().size()==1)
 	var contacts = []
 	j.feedback.camera_impact.connect(func(amount,event): contacts.append([amount,event.outcome]))
 	j.player.position = j.enemy.body.position+Vector3.BACK*1.6

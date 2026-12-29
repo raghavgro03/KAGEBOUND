@@ -1,7 +1,12 @@
 extends MultiMeshInstance3D
 
-# Supply local ground transforms in randomized order for density scaling.
-func plant(points: Array[Transform3D], material: Material) -> void:
+# All patches use one immutable blade mesh. Each retains its own density,
+# transforms and material so streaming a neighbor cannot alter this patch.
+static var shared_blades: ArrayMesh
+
+static func blade_mesh() -> ArrayMesh:
+	if shared_blades:
+		return shared_blades
 	var blades := SurfaceTool.new()
 	blades.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 3:
@@ -11,9 +16,13 @@ func plant(points: Array[Transform3D], material: Material) -> void:
 			blades.set_normal((Vector3.UP + side.cross(Vector3.UP) * .52).normalized())
 			blades.set_uv(Vector2(0, int(v == 0)))
 			blades.add_vertex(base + (side * 0.035 * v if v else Vector3.UP * 0.46 + side * 0.13))
+	shared_blades = blades.commit()
+	return shared_blades
+
+func plant(points: Array[Transform3D], material: Material) -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = blades.commit()
+	multimesh.mesh = blade_mesh()
 	multimesh.instance_count = points.size()
 	for i in points.size():
 		multimesh.set_instance_transform(i, points[i])

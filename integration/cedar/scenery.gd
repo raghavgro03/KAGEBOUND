@@ -35,6 +35,10 @@ func set_range(group: MultiMeshInstance3D):
 	group.visibility_range_begin = SPLIT[detail] if lod==1 and not simple else 0
 	group.visibility_range_end = SPLIT[detail] if lod==0 or key in ["Sedge","Track"] else end
 
+	# Hysteresis only at the outer cull boundary. The near/far swap
+	# keeps zero margin so paired meshes never overlap or leave gaps.
+	group.visibility_range_end_margin = 0.0 if lod==0 else (0.75 if key in ["Sedge","Track"] else 1.5)
+
 func surface(key,part):
 	if surfaces:
 		if surfaces.get(key):

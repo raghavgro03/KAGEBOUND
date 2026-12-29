@@ -21,7 +21,9 @@ func orbit(dt):
 		move = Vector2.ZERO
 		look = Vector2.ZERO
 		device = -1
-	return look.normalized()*maxf(0,look.length()-.18)*dt*2.5
+	# Clamp square-gated diagonals and soften small corrections near center.
+	var strength=clampf((look.length()-.18)/.82,0,1)
+	return look.normalized()*strength*strength*dt*2.05
 
 static func button(event: InputEventJoypadButton, title: bool, journey: bool):
 	var code = {

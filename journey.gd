@@ -31,6 +31,8 @@ func _ready():
 	super()
 	add_child(gfx)
 	gfx.bind(camera,find_children("*","DirectionalLight3D",true,false)[0])
+	for sky in find_children("*","WorldEnvironment",true,false):
+		sky.environment = gfx.env
 	gfx.day_seconds = 0
 	gfx.golden_hour(8)
 	camera.top_level = true
@@ -292,7 +294,7 @@ func warnings():
 	marker.surface_end()
 
 func _physics_process(dt):
-	var look = pad.orbit(dt)
+	var look = pad.orbit(dt)*(shoulder.sensitivity/.0026)
 	if not panel.visible and look!=Vector2.ZERO:
 		if not fight or not hero.target: yaw -= look.x
 		pitch = clampf(pitch+look.y,.04,.8)
@@ -334,7 +336,7 @@ func _physics_process(dt):
 			next="Walk" if speed>.1 and not panel.visible else "Idle"
 			# Match the planted foot to travel, without changing attack playback.
 			if next=="Walk" and clip=="Walk":
-				champion.player.play("Walk",.1,clampf(speed/3.6,.78,1.65))
+				champion.update_walk_speed(speed,dt)
 		if clip!=next: champion.play(next)
 	gfx.hour=journey.data.hour
 	gfx.cinematic.region=current(player.position)
