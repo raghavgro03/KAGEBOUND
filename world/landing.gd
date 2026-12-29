@@ -64,7 +64,7 @@ func _ready():
 	help.size=Vector2(790,445)
 	help.add_theme_stylebox_override("panel",style("161923fa","dca858"))
 	label(help,"The roads are safe",Vector2(32,23),32,"efc783")
-	label(help,"Leave Hana in any direction. Trade with elves, collect supplies and bind\nshrines. Press E at a cave or a sealed door to enter a fight. Win the eight\nseals in order, starting in the Forest of Lost Souls.\n\nWASD   Move       Mouse   Look       Shift   Sprint       Alt   Walk       Space   Dash\nT   Guide wind       E   Interact       1–8   Heroes       J   Skills and inventory\nM   Travel map       F5   Save       F9   Restore       F2   Graphics       F4   Weather\n\nIn a chamber, use left and right click to strike, F to guard, C to counter,\nQ for your art and R for your ultimate. Esc retreats to the entrance.",Vector2(32,91),19,"f9ecd9")
+	label(help,"Leave Hana in any direction. Trade with elves, collect supplies and bind\nshrines. Press E at a cave or a sealed door to enter a fight. Win the eight\nseals in order, starting in the Forest of Lost Souls.\n\nWASD   Move       Mouse   Look       Shift   Sprint       Alt   Walk    Space   Dash    X   Jump\nT   Guide wind       E   Interact       1–8   Heroes       J   Skills and inventory\nM   Travel map       F5   Save       F9   Restore       F2   Graphics       F4   Weather\n\nIn a chamber, use left and right click to strike, F to guard, C to counter,\nQ for your art and R for your ultimate. Esc retreats to the entrance.",Vector2(32,91),19,"f9ecd9")
 	label(help,"Esc    Close guide",Vector2(32,385),18,"efc783")
 	help.hide()
 

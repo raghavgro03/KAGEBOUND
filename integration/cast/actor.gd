@@ -8,6 +8,7 @@ const MOTIONS = {
 	"Victory":"Sheathe","Revive":"Recovery","Death":"Fall",
 	"Cast":"Cut2","Transform":"Rise"
 }
+var dynamics
 var forest = false
 var height_m := 1.8
 static var heights: Dictionary = {}
@@ -37,6 +38,7 @@ func _process(dt):
 
 func set_exploring(active: bool):
 	exploring=active
+	if dynamics: dynamics.reset()
 	if not forest or not player: return
 	bank=0.
 	last_heading=Vector3.ZERO
@@ -158,6 +160,9 @@ func equip(character:String,low:=false) -> bool:
 	neutral=model.basis
 	player = model.find_children("*","AnimationPlayer",true,false)[0]
 	rig = model.find_children("*","Skeleton3D",true,false)[0]
+	dynamics=preload("res://integration/cast/plant.gd").new()
+	dynamics.actor=self
+	rig.add_child(dynamics)
 	tailoring=null
 	if not low: dress(character)
 	if wear_kasa and rig.find_bone("Head") >= 0:
@@ -167,7 +172,6 @@ func equip(character:String,low:=false) -> bool:
 		socket.bone_name = "Head"
 		if character not in ["Goro","Akio"]:
 			socket.add_child(preload("res://integration/rain/RainKasa.glb").instantiate())
-		rig.add_child(preload("res://integration/cast/plant.gd").new())
 		add_mantle()
 	player.animation_finished.connect(_finished)
 	for clip in LOOPS+FREE_LOOPS:
@@ -190,6 +194,7 @@ func play(clip:StringName) -> bool:
 	if not player.has_animation(key):
 		return false
 	previous = -1
+	if key in ["Hit","Fall"]: dynamics.impact(6. if key=="Fall" else 4.)
 	if player.current_animation==key:
 		player.stop(true)
 	player.play(key,.1)

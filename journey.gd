@@ -15,13 +15,20 @@ var room
 var confirm_exit := false
 var interface_layer
 const Hollow=preload("res://world/hollows.gd")
+var dash_range := 3.6
 var evade_vec := Vector3.ZERO
 
 func travel_dash():
+	if champion.dynamics.airborne or champion.dynamics.windup>0: return
 	if fight or panel.visible or journal or evade_delay>0 or is_instance_valid(focus):
 		return
 	evade_vec = direction()
 	if evade_vec.is_zero_approx(): evade_vec=-champion.model.global_basis.z.normalized()
+	dash_range=3.6
+	if not room:
+		var hit=KinematicCollision3D.new()
+		if player.test_move(player.global_transform,evade_vec*3.6,hit) and hit.get_normal().y<.6:
+			dash_range=clampf(hit.get_travel().length()-.025,0.,3.6)
 	evade_left=.3
 	evade_delay=.42 if "Windstep" in journey.data.skills else .65
 	champion.dash(evade_vec,evade_left)
@@ -30,12 +37,17 @@ func travel_dash():
 	play_sound(0)
 
 func travel_velocity(v: Vector3,dt: float):
+	if not room: champion.dynamics.jump_step(dt)
 	if evade_left<=0:
 		if Input.is_key_pressed(KEY_ALT) or (pad.move.length()>.25 and pad.move.length()<.54): return v.limit_length(1.6)
 		return v
 	var step=minf(dt,evade_left)
+	var start=1.-evade_left/.3
 	evade_left-=step
-	return evade_vec*12.*step/dt
+	var finish=1.-evade_left/.3
+	# Integrate a launch and brake curve, preserving the 3.6 m dash at any FPS.
+	var distance=dash_range*((finish-start)-.63*(sin(TAU*finish)-sin(TAU*start))/TAU)
+	return evade_vec*distance/dt
 
 func fit_hero():
 	shoulder.height_m=champion.height_m
@@ -323,6 +335,9 @@ func _input(event):
 			KEY_C: fight.act(hero,"counter")
 			KEY_L: fight.switch_target(hero,0 if hero.target else 1)
 		return
+	if event.keycode==KEY_X and not room and not journal and not panel.visible and evade_left<=0:
+		champion.dynamics.queued=.16
+		return
 	if event.keycode==KEY_SPACE:
 		travel_dash()
 		return
@@ -537,7 +552,7 @@ func _physics_process(dt):
 		hud.text="%s   /   %s    HP %d    %s\n%s    HP %d     Stamina %d     Charge %d\nLMB / RMB Attack    F Guard    C Counter    Space Dodge    Q Skill    R Ultimate    Esc Retreat" % [enemy.id,form,enemy.hp,enemy.move,hero.id,hero.hp,hero.stamina,hero.charge]
 
 		if fight.finished: end_duel(hero.hp>0 and enemy.hp<=0)
-	var speed=player.position.distance_to(origin)/maxf(dt,.0001)
+	var speed=(player.position-origin).slide(Vector3.UP).length()/maxf(dt,.0001)
 	if not fight or hero.move=="":
 		champion.locomotion(speed if not panel.visible and speed<18 else 0.,dt)
 	shoulder.running=not fight and speed>6.4 and speed<11.

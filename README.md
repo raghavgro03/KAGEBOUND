@@ -12,7 +12,7 @@ Choose **New journey** to start in Hana. Gather supplies, trade at market stalls
 
 ![Dawnkeep gameplay](docs/realm/gameplay.jpg)
 
-**WASD** moves, **Shift** sprints and **Space** dashes. Press **E** to interact, **J** to manage items and skills, **T** for guidance and **F5** to save. See [PLAY.txt](PLAY.txt) for combat and graphics controls.
+**WASD** moves, **Shift** sprints, **Space** dashes and **X** jumps outdoors. Press **E** to interact, **J** to manage items and skills, **T** for guidance and **F5** to save. See [PLAY.txt](PLAY.txt) for combat and graphics controls.
 
 ### Running from source
 

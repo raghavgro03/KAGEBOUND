@@ -4,7 +4,7 @@ Extract everything together. Run KAGEBOUND.exe on Windows or ./KAGEBOUND.x86_64 
 
 Choose New journey to start in Hana. Continue restores the most recent save at its bound shrine. Save with F5. F9 loads. Esc opens the exit menu when exploring.
 
-Move with WASD and mouse. Shift sprints, Alt walks, Space dashes. Switch heroes with 1–8. E gathers, trades or enters a doorway. J opens your inventory. Learn skills with 1–5 while it is open. B eats berries, C brews, H drinks and I equips Stormfang.
+Move with WASD and mouse. Shift sprints, Alt walks, Space dashes and X jumps outdoors. Switch heroes with 1–8. E gathers, trades or enters a doorway. J opens your inventory. Learn skills with 1–5 while it is open. B eats berries, C brews, H drinks and I equips Stormfang.
 Use M for shrines and T for guidance. The roads are peaceful. Walk north across the bridge to Dawnkeep, or west then north for Raven hollow. Enter chambers with E. The current seal has a boss and the others have guards.
 In combat, left and right click attack. F guards or parries, C counters, Q casts, R uses the ultimate, L locks on. Esc retreats.
 F2 cycles graphics, F3 sound, F4 weather, F6 reduced motion, F7 focus and F10 monochrome.

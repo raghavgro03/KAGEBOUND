@@ -112,7 +112,7 @@ func paint():
 		ink(175,594,930,42)
 		centered(621,game.note,17)
 	ink(71,653,1138,43)
-	centered(681,"Shift  Sprint     Alt  Walk     Space  Dash     E  Interact     T  Wind     J  Pack     M  Map     1–8  Hero     F5  Save     F9  Load     Esc  Menu",16)
+	centered(681,"Shift  Sprint     Alt  Walk   X  Jump   Space  Dash     E  Interact     T  Wind     J  Pack     M  Map     1–8  Hero     F5  Save     F9  Load     Esc  Menu",16)
 
 func book(j,d):
 	ink(0,0,1280,720,Color("0e1120b0"))
