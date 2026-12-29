@@ -45,10 +45,10 @@ func follow(camera:Camera3D, actor:Node3D, yaw:float, pitch:float, zoom:float, d
 			heading = atan2(diff.x,diff.z)
 	var blend = 1.0 if not initialized else 1-exp(-19*dt)
 	turn = lerp_angle(turn,heading,blend)
-	tilt = lerpf(tilt,maxf(.27,pitch) if threat else pitch,blend)
+	tilt = lerpf(tilt,maxf(.27,pitch) if threat else maxf(.025,pitch-.095),blend)
 	var back = Vector3.BACK.rotated(Vector3.UP,turn)
 	var right = Vector3.RIGHT.rotated(Vector3.UP,turn)
-	var side = right*(1.36 if threat else .52)
+	var side = right*(1.36 if threat else .84)
 	var arm = (back*cos(tilt)+Vector3.UP*sin(tilt))*(zoom+(.38 if threat else 0.0))+side
 	if road:
 		# Batched campaign scenery has no physics. Slide along the clear road.
@@ -70,7 +70,7 @@ func follow(camera:Camera3D, actor:Node3D, yaw:float, pitch:float, zoom:float, d
 			safe = 0
 		length_m = minf(safe,lerpf(length_m,arm.length(),1-exp(-9*dt))) if initialized else safe
 		arm = arm.normalized()*length_m
-	var aim = anchor+side*(.5 if threat else .83)-back*.65-Vector3.UP*.52
+	var aim = anchor+side*(.5 if threat else .83)-back*.65-Vector3.UP*(.52 if threat else .39)
 	if threat:
 		aim += (threat.global_position-actor.global_position).limit_length(3)*.12
 	phase += dt

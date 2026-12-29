@@ -47,7 +47,6 @@ var testing=false
 var hazard=null
 var timer=3.0
 var warned=0.0
-var info
 var seal
 var bossbar
 var file="user://eclipse_progress.txt"
@@ -76,7 +75,7 @@ func equip(i):
    color.albedo_color=Color(palette[mat.resource_name])
    body.set_surface_override_material(k,color)
  hero.scale=Vector3(1.22,1.07,1.14) if i in [2,5] else Vector3.ONE
- Presentation.costume(hero,ROSTER[i],lightweight)
+ Presentation.costume(hero,ROSTER[i],lightweight,true)
  hud.text=ROSTER[i]+"   /   "+ARTS[i]
 func cast():
  var tint=AURA[chosen]
@@ -194,7 +193,7 @@ func landscape(root,stage):
   part(root,Vector3([-1,1].pick_random()*randf_range(25,54),0,-randf_range(-10,30)),Vector3(21,randf_range(14,53),18),"616483",true)
  for i in 24:
   for j in range(-2,3):
-   part(root,Vector3(j*1.86,.001,10-i*1.74),Vector3(1.83,.04,1.71),["bba795","ad9c94","cdbba5"].pick_random())
+   part(root,Vector3(j*1.86,.001,10-i*1.74),Vector3(1.86,.04,1.74),["bba795","ad9c94","cdbba5"].pick_random())
  for i in 26:
   var side=1 if i%2 else -1
   var x=side*randf_range(5.55,6.8)
@@ -265,14 +264,11 @@ func fighter(pos,enemy):
  var p=pivot(self,pos)
  # Preserve the pose socket contract used by the road prototype and its tests.
  if not enemy:
-  var model=GLTFDocument.new()
-  var source=GLTFState.new()
-  if model.append_from_file("res://wanderer.glb",source)==OK:
-   var sockets=model.generate_scene(source)
-   p.add_child(sockets)
-   sockets.hide()
-   rig=sockets.find_children("*","Skeleton3D",true,false)[0]
-   body=sockets.find_children("*","MeshInstance3D",true,false)[0]
+  var sockets=preload("res://wanderer.glb").instantiate()
+  p.add_child(sockets)
+  sockets.hide()
+  rig=sockets.find_children("*","Skeleton3D",true,false)[0]
+  body=sockets.find_children("*","MeshInstance3D",true,false)[0]
  for socket in ["left","right","arm"]:
   pivot(p,Vector3.ZERO).name=socket
  contact_shadow(p)
@@ -333,18 +329,10 @@ func _ready():
  quality(get_tree().get_meta("low","Intel" in RenderingServer.get_video_adapter_name() or "--low" in args))
  menu=TextureRect.new()
  ui.add_child(menu)
- var art=Image.new()
- art.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://title.jpg"))
- menu.texture=ImageTexture.create_from_image(art)
+ menu.texture=preload("res://title.jpg")
  menu.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  menu.size=Vector2(1280,720)
- var panel=ColorRect.new()
- menu.add_child(panel)
- panel.color=Color("171426")
- panel.position=Vector2(0,277)
- panel.size=Vector2(550,307)
- info=label(40,302,"K A G E B O U N D    /    "+str(stage)+" seals\n"+zones[stage]+"  -  "+names_list[stage]+"\n\nJ   Open world   /   Eight heroes\nEnter   Road trials     G   Art     M   Map\nEsc   Exit",22)
- info.reparent(menu)
+ preload("res://integration/rain/title.gd").build(self)
  equip(get_tree().get_meta("chosen",0))
  update_cam()
  task_label=label(30,188,"",17)
@@ -371,10 +359,9 @@ func _ready():
   else: call_deferred("run_checks")
 func enter_region(index):
  stage=index
- visuals.gfx.set_weather(.76 if stage in [1,2,7] else 0)
+ visuals.gfx.cinematic.region=stage
+ visuals.gfx.climate.last_view=Vector3.INF
  land.position.z=41.76*stage
- cam.environment.fog_light_color=Color("e9c3cb").lerp(Color(paints[stage]),.54)
- sun.light_energy=.85 if stage in [0,3,6] else .56
  resident.visible=stage in [0,4]
  quest=get_tree().get_meta("quest"+str(stage),0)
  token.visible=resident.visible and quest==1
@@ -437,7 +424,7 @@ func quality(low):
  refresh_status()
 
 func refresh_status():
- status_line.text=("F2   Performance" if lightweight else "F2   Quality")+("     F3   Muted" if muted else "     F3   Sound")
+ status_line.text=("F2   Performance" if lightweight else "F2   Quality")+("     F3   Muted" if muted else "     F3   Sound")+"\nF4   "+visuals.gfx.climate.LOOKS[visuals.gfx.climate.mode]
 
 func update_cam():
  var threat=null
@@ -517,9 +504,7 @@ func strike(dmg,reach):
   if stage==7:
    for region in [0,4]: get_tree().set_meta("quest"+str(region),0)
 func show_page():
- var img=Image.new()
- img.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/%02d.jpg"%page))
- book.texture=ImageTexture.create_from_image(img)
+ book.texture=load("res://art/%02d.jpg"%page)
  caption.text="   %02d / 32     Left / Right   Browse      Esc   Close"%(page+1)
 var pad = preload("res://integration/pad.gd").new()
 
@@ -555,6 +540,10 @@ func _input(ev):
  if gallery: return
  if ev is InputEventKey and ev.pressed and not ev.echo:
   if ev.keycode==KEY_F2: quality(not lightweight)
+  if ev.keycode==KEY_F4:
+   visuals.gfx.climate.cycle(visuals.gfx)
+   refresh_status()
+   return
   if ev.keycode==KEY_F3:
    muted=not muted
    get_tree().set_meta("muted",muted)

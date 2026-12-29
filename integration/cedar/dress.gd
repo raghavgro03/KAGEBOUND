@@ -36,7 +36,7 @@ static func tile(region,tint,surfaces):
 			node.hide()
 			continue
 		match key:
-			"42324e","372c43","4c4457","8cdae7":
+			"543443","ff983e","404253","ffbf62","293043","42324e","372c43","4c4457","8cdae7":
 				node.hide()
 			"77a24a":
 				kit.put("Bamboo",Vector3(p.x,0,p.z),Vector3.ONE,p.x)
@@ -81,9 +81,5 @@ static func tile(region,tint,surfaces):
 			for j in 7:
 				kit.put("Crag",Vector3(x,1.7,4.9+2.3*j),Vector3(1.95,5,1.6),j*PI)
 				kit.put("Crag",Vector3(x,6.7,4.9+2.3*j),Vector3(3.8,2.2,1.8),j*PI)
-	for i in range(-38,40,4):
-		if abs(i+19)>4 and abs(i)>2:
-			kit.put("Track",Vector3(0,.044,i),Vector3.ONE,0,kit.hue)
-		kit.put("Track",Vector3(i,.055,0),Vector3.ONE,PI/2,kit.hue)
 	kit.regional(region.index,false)
 	kit.flush()

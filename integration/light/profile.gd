@@ -1,5 +1,17 @@
 extends "res://integration/light/render_profile.gd"
 ## Drop-in profile for the combined host. The base manager owns the only sky and key.
+var climate = preload("res://integration/rain/weather.gd").new()
+
+func golden_hour(region := 0) -> void:
+	super(region)
+	if not climate.lens:
+		climate.install(self)
+
+func _process(delta: float) -> void:
+	if cinematic and is_instance_valid(view) and climate.lens:
+		climate.update(self, delta)
+	super(delta)
+
 func _init() -> void:
 	for key in ["terrain","water","foliage"]:
 		var mat = surfaces[key]
@@ -12,6 +24,7 @@ func _init() -> void:
 
 func set_quality(level: int) -> void:
 	super(level)
+	if climate.lens: climate.lens.visible = screen_level >= 2
 	if is_inside_tree():
 		get_tree().set_meta("cedar_detail",quality)
 		get_tree().call_group("cedar_quality","apply_detail",quality)

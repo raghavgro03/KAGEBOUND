@@ -1,5 +1,5 @@
-KAGEBOUND   |   ECLIPSE TRIALS   |   0.5 prototype
-Run ./Launch.sh with Godot 4.8. Enter starts or resumes. Esc pauses or exits.
+KAGEBOUND   |   ECLIPSE TRIALS   |   Golden Rain prototype
+Run ./Launch.sh with Godot 4.7.2. Enter starts or resumes. Esc pauses or exits.
 Use WASD and mouse look. Left click for a three-hit sequence. Space dodges.
 F parries before impact. Red is health, blue spirit, gold ultimate charge.
 Q spends 40 spirit. R at full charge strikes within 9 m and heals 14 HP.
@@ -22,11 +22,10 @@ The original checkpoint file records the next region. Shion resets it.
 G opens the concept collection. M shows the illustrated map.
 Use arrows to browse and Esc to close. Art includes alternate designs.
 
-The road is linear with narrow boundaries. Environments and foes are
-stylized primitives. Heroes share a nine-bone model with procedural poses.
-Rebuild the supplied wanderer.glb from the project directory with
-blender -b --factory-startup --python champions.py
-Keep ren.py as the source for the torso. Original GLBs are retained.
+The road is linear with narrow boundaries. J opens the separate open world.
+F4 changes the weather. See PLAY.txt for the lighting and camera controls.
+The current actors use the forest rigs in integration/cast. The original
+wanderer.glb is retained for the road's legacy pose sockets.
 
 Automated checks (look for PASS in output)
 ./Launch.sh --headless --quit-after 90 -- --test
@@ -37,7 +36,7 @@ On a graphical desktop run ./Launch.sh -- --capture for nine PNGs
 in Godot user data. The game prints paths and FPS, then exits.
 
 Cloud development
-Use Godot 4.8 on PATH. From the repository root run ./check-game.sh
+Use Godot 4.7.2 on PATH. From the repository root run ./check-game.sh
 to test all four suites with temporary saves. Blender is optional.
 Use ./Launch.sh on a graphical desktop. Use separate branches for
 concurrent changes and review changes before merging shared files.
@@ -53,7 +52,7 @@ desktop. It freezes simulation and measures 60 frames after 12 warmup
 frames. This measures rendering only. It does not write campaign progress.
 
 0.5 integrated journey
-Use ./Launch.sh from a clean checkout. Godot 4.8 imports models on first
+Use ./Launch.sh from a clean checkout. Godot 4.7.2 imports models on first
 launch. J at the title opens the new journey. Enter still opens the existing
 road trials. Each mode has its own progress. The old checkpoint is retained.
 

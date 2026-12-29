@@ -9,6 +9,8 @@ const MOTIONS = {
 	"Cast":"Cut2","Transform":"Recovery"
 }
 var forest = false
+var wear_kasa := false
+var mantle_material: ShaderMaterial
 
 func equip(character:String,low:=false) -> bool:
 	forest = character in ROSTER or character in ["Sentry","Warden","Ronin"]
@@ -26,6 +28,13 @@ func equip(character:String,low:=false) -> bool:
 	model.rotation.y += PI
 	player = model.find_children("*","AnimationPlayer",true,false)[0]
 	rig = model.find_children("*","Skeleton3D",true,false)[0]
+	if wear_kasa and rig.find_bone("Head") >= 0:
+		var socket = BoneAttachment3D.new()
+		socket.name = "KasaSocket"
+		rig.add_child(socket)
+		socket.bone_name = "Head"
+		socket.add_child(preload("res://integration/rain/RainKasa.glb").instantiate())
+		add_mantle()
 	player.animation_finished.connect(_finished)
 	for clip in LOOPS:
 		if player.has_animation(clip):
@@ -91,3 +100,24 @@ func update_walk_speed(metres_per_second: float, dt: float) -> void:
 	var next := lerpf(rate,goal,1.0-exp(-14.0*dt))
 	if absf(rate-goal) > .001:
 		player.play(&"Walk",0.0,next)
+
+# A narrow, split travelling mantle anchored to the chest, clear of both hands.
+func add_mantle():
+	var socket = BoneAttachment3D.new()
+	socket.name = "MantleSocket"
+	rig.add_child(socket)
+	socket.bone_name = "Chest"
+	var cloth = MeshInstance3D.new()
+	var cloth_mesh = PlaneMesh.new()
+	cloth_mesh.orientation = PlaneMesh.FACE_Z
+	cloth_mesh.size = Vector2(.49,.85)
+	cloth_mesh.subdivide_width = 16
+	cloth_mesh.subdivide_depth = 22
+	cloth.mesh = cloth_mesh
+	var mat = ShaderMaterial.new()
+	mat.shader = preload("res://integration/rain/mantle.gdshader")
+	cloth.material_override = mat
+	mantle_material = mat
+	cloth.position = Vector3(0,-.124,.244)
+	cloth.extra_cull_margin = .45
+	socket.add_child(cloth)

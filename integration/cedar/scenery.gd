@@ -52,12 +52,7 @@ func surface(key,part):
 static func prepare():
 	if not meshes.is_empty():
 		return
-	var doc := GLTFDocument.new()
-	var state := GLTFState.new()
-	if doc.append_from_file("res://integration/cedar/cedar.glb",state) != OK:
-		push_error("Missing cedar kit")
-		return
-	var library := doc.generate_scene(state)
+	var library = preload("res://integration/cedar/cedar.glb").instantiate()
 	for piece in library.find_children("*","MeshInstance3D",true,false):
 		meshes[String(piece.name)] = piece.mesh
 	library.free()

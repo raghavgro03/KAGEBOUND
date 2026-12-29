@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(view):
 		return
-	rain.global_position = view.global_position + Vector3.UP * 7
+	rain.global_position = view.global_position + Vector3.UP * 7 - view.global_basis.z * 5
 	petals.global_position = view.global_position + Vector3.UP * 4
 	rain.emitting = weather > .25
 	petals.emitting = weather < .45
@@ -218,7 +218,13 @@ func precipitation(is_rain: bool) -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.mesh = mote(Vector3(.009,.31,.009), Color("a6c5dc"), .22) if is_rain else leaf_mesh()
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(10,2,10)
+	p.emission_box_extents = Vector3(7,2,7) if is_rain else Vector3(10,2,10)
+	if is_rain:
+		p.mesh.size = Vector3(.009,.31,.009)
+		p.mesh.material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		p.mesh.material.albedo_color = Color(.73,.85,1.,.29)
+		p.mesh.material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		p.preprocess = .8
 	p.lifetime = 1.1 if is_rain else 6.0
 	p.direction = Vector3(.12,-1,0) if is_rain else Vector3(.8,-1,0)
 	p.spread = 2 if is_rain else 24

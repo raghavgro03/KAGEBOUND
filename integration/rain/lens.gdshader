@@ -1,0 +1,22 @@
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D frame : hint_screen_texture, repeat_disable, filter_linear;
+uniform float blue;
+uniform bool soft;
+void fragment(){
+	vec2 uv=SCREEN_UV;
+	vec2 p=uv-.5;
+	float edge=smoothstep(.055,.48,dot(p,p));
+	vec3 c=textureLod(frame,uv,0.).rgb;
+	if(soft && edge>.01){
+		vec2 d=SCREEN_PIXEL_SIZE*1.7*edge;
+		vec3 b=textureLod(frame,uv+d,0.).rgb+textureLod(frame,uv-d,0.).rgb;
+		b+=textureLod(frame,uv+vec2(d.x,-d.y),0.).rgb+textureLod(frame,uv+vec2(-d.x,d.y),0.).rgb;
+		c=mix(c,b*.25,edge*.65);
+	}
+	float l=dot(c,vec3(.2126,.7152,.0722));
+	c+=vec3(-.024,.008,.042)*(1.-smoothstep(.12,.7,l))*(.65+.65*blue);
+	c+=vec3(.035,.012,-.024)*smoothstep(.45,.93,l);
+	float grain=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711,.00584))))-.5;
+	COLOR=vec4(c*(1.-.22*edge)+grain*.014,1.);
+}

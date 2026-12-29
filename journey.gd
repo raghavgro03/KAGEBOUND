@@ -35,9 +35,11 @@ func _ready():
 		sky.environment = gfx.env
 	gfx.day_seconds = 0
 	gfx.golden_hour(8)
+	gfx.set_quality(get_tree().get_meta("journey_quality",0 if get_tree().get_meta("low",true) else 2))
 	camera.top_level = true
 	camera.fov = 60
 	camera.near = .08
+	champion.wear_kasa = true
 	player.add_child(champion)
 	champion.rotation.y = PI
 	if not champion.equip("Ren",gfx.quality<2):
@@ -66,6 +68,14 @@ func dress_region(id,tile):
 	if tile.has_meta("dressed"): return
 	tile.set_meta("dressed",true)
 	preload("res://integration/cedar/dress.gd").tile(tile,COLORS[id],gfx.surfaces)
+	var positions = []
+	for z in [-24,-9,6,18,31]:
+		for side in [-1,1]:
+			positions.append(Vector3(3.0*side,0,z))
+	gfx.climate.dress(tile,positions)
+	for node in tile.get_children():
+		if node is MeshInstance3D and node.material_override==tile.palette["bba084"]:
+			node.material_override=gfx.climate.slate
 	preload("res://integration/presentation.gd").dress_npcs(tile)
 	for node in tile.get_children():
 		if node is MeshInstance3D and node.material_override==tile.palette.get("468a99"):
@@ -148,7 +158,11 @@ func _input(event):
 			return
 		KEY_F2:
 			gfx.set_quality((int(gfx.quality)+1)%4)
+			get_tree().set_meta("journey_quality",int(gfx.quality))
 			notify("Graphics   "+["Low","Medium","High","Ultra"][gfx.quality])
+			return
+		KEY_F4:
+			notify("Weather   "+gfx.climate.cycle(gfx))
 			return
 		KEY_F3:
 			muted = not muted
@@ -341,7 +355,8 @@ func _physics_process(dt):
 	gfx.hour=journey.data.hour
 	gfx.cinematic.region=current(player.position)
 	gfx.focus(shoulder.length_m+5,shoulder.tracking and not shoulder.reduced)
-	gfx.set_weather(.76 if current(player.position) in [1,2,7] else 0)
+	gfx.climate.reduced = shoulder.reduced
+	if champion.mantle_material: champion.mantle_material.set_shader_parameter("still",shoulder.reduced)
 	orbit(dt)
 
 func snapshot(tag):

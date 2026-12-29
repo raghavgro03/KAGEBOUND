@@ -70,12 +70,7 @@ func _exit_tree():
 		pavilion.free()
 
 func _ready():
-	var doc = GLTFDocument.new()
-	var data = GLTFState.new()
-	if doc.append_from_file("res://assets/world/pavilion.glb",data)!=OK:
-		push_error("Missing pavilion")
-		return
-	pavilion = doc.generate_scene(data)
+	pavilion = preload("res://assets/world/pavilion.glb").instantiate()
 	stream(Vector3.ZERO)
 	if not standalone:
 		return
@@ -111,9 +106,7 @@ func _ready():
 	panel.size = Vector2(880,570)
 	panel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	panel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var art = Image.new()
-	if art.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/28.jpg"))==OK:
-		panel.texture = ImageTexture.create_from_image(art)
+	panel.texture = preload("res://art/28.jpg")
 	for i in 9:
 		var pin = Label.new()
 		panel.add_child(pin)
@@ -293,7 +286,7 @@ func display(delta):
 	else:
 		lines.append("%s    %02d:00    HP %d    %d coins" % [NAMES[id]+"    "+bearing,int(d.hour),d.hp,d.coins])
 		lines.append("The Seven Seals   •   Seek "+BOSSES[d.stage]+" at "+NAMES[d.stage] if d.stage<8 else "Dawn restored")
-		lines.append("M Map    J Journal & pack    E Interact    F5 Save    F9 Load    R Return")
+		lines.append("M Map    J Journal & pack    E Interact    F4 Weather    F5 Save    F9 Load    R Return")
 		if journal:
 			lines.append("\nBeyond each red gate, cross the bridge and touch the seal.")
 			lines.append("Fever in Hana   /   "+["Speak to Genzo","Bring Genzo two herbs","Complete"][d.medicine])

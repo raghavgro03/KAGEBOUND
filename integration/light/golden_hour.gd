@@ -9,6 +9,7 @@ var previous: CameraAttributes
 var region := 0
 var last_weather := -1.0
 var last_region := -1
+var last_night := -1.0
 
 func install(gfx) -> void:
 	previous = gfx.view.attributes
@@ -42,26 +43,35 @@ func install(gfx) -> void:
 func configure(gfx) -> void:
 	gfx.env.ssao_enabled = forward and gfx.screen_level >= 2
 	gfx.env.glow_enabled = gfx.screen_level >= 2
-	gfx.env.glow_intensity = .14
+	gfx.env.glow_intensity = .23 + maxf(0.,last_night)*.17
 	gfx.sun.light_angular_distance = .35 if forward and gfx.shadow_level >= 2 else 0.0
 
 func update(gfx) -> void:
-	var wet: float = gfx.weather
-	if last_region == region and last_weather == wet and gfx.env.fog_light_color == sky_material.get_shader_parameter("mist"):
+	# Quantize sky changes to avoid rebuilding a radiance cubemap every frame.
+	var wet: float = snappedf(gfx.weather,.05)
+	var night: float = snappedf(gfx.climate.night,.05) if "climate" in gfx else 0.
+	if last_night == night and last_region == region and last_weather == wet and gfx.env.fog_light_color == sky_material.get_shader_parameter("mist"):
 		return
+	last_night = night
 	last_region = region
 	last_weather = wet
 	var elevation := atan(tan(PI*(.5-142.5/512.))/3.)
 	var ray := Vector3(sin(AZIMUTH)*cos(elevation),sin(elevation),-cos(AZIMUTH)*cos(elevation))
 	var sun: DirectionalLight3D = gfx.sun
 	sun.look_at(sun.global_position - ray)
-	sun.light_color = Color("ffdaaa").lerp(Color("ffeada"),wet)
-	sun.light_energy = lerpf(1.72,.51,wet)
+	sun.light_color = Color("ffc773").lerp(Color("a4caff"),night)
+	sun.light_energy = lerpf(2.3-.85*wet,.63,night)
 	var env: Environment = gfx.env
-	env.ambient_light_color = Color("c3d7fa")
-	env.ambient_light_energy = .77 if forward else .72
-	env.fog_density = .0075 + wet*.014
-	env.fog_light_color = Color("c6cfda").lerp(Color(TINT[region]),.38).lerp(Color("8296ae"),wet*.6)
+	env.ambient_light_color = Color("c2d9ff").lerp(Color("819fdb"),night)
+	env.ambient_light_energy = lerpf(.69,.49,night)
+	env.fog_density = .009 + wet*.009 + night*.007
+	env.fog_light_color = Color("ffd698").lerp(Color(TINT[region]),.23).lerp(Color("b6bfce"),wet*.39).lerp(Color("324c76"),night)
+	env.fog_sun_scatter = lerpf(.24,.075,night)
+	env.adjustment_contrast = 1.055
+	env.adjustment_saturation = 1.07
+	env.glow_intensity = .23 + night*.17
+	sky_material.set_shader_parameter("night",night)
+	sky_material.set_shader_parameter("ray",ray)
 	sky_material.set_shader_parameter("mist",env.fog_light_color)
 	gfx.surfaces.water.set_shader_parameter("haze",env.fog_light_color)
 

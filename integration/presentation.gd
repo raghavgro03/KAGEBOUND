@@ -8,7 +8,7 @@ func bind(game):
 	gfx.bind(game.cam,game.sun)
 	gfx.golden_hour(game.stage)
 	gfx.hour = 7.75
-	gfx.day_seconds = 0
+	gfx.day_seconds = 360
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 512
 	for region in game.land.get_children():
@@ -21,14 +21,28 @@ func bind(game):
 		var grass = gfx.grass_patch(points)
 		grass.visibility_range_end = 66
 		region.add_child(grass)
+		var positions = []
+		for z in [4,-9,-21]:
+			for side in [-1,1]:
+				positions.append(Vector3(4.94*side,0,z))
+		gfx.climate.dress(region,positions)
+	# Swap after the kit has classified the original materials.
+	for key in ["bba795","ad9c94","cdbba5"]:
+		var old = game.materials[key]
+		for region in game.land.get_children():
+			for node in region.get_children():
+				if node is MultiMeshInstance3D and node.material_override == old:
+					node.material_override = gfx.climate.slate
+		game.materials[key] = gfx.climate.slate
 
-static func costume(root,character,low=true):
+static func costume(root,character,low=true,wear_kasa=false):
 	var actor = root.get_node_or_null("Costume")
 	if not actor:
 		actor = Actor.new()
 		actor.name = "Costume"
 		root.add_child(actor)
 		actor.rotation.y = PI
+	actor.wear_kasa = wear_kasa
 	if not actor.equip(character,low):
 		push_error("Missing imported model: "+character)
 	return actor
@@ -64,8 +78,11 @@ var last_hero_position := Vector3.ZERO
 
 func update(game):
 	gfx.cinematic.region = game.stage
+	gfx.climate.reduced = game.shoulder.reduced
 	gfx.focus(game.shoulder.length_m+4,game.shoulder.tracking and not game.shoulder.reduced)
 	var hero = game.hero
+	var mantle = hero.get_node("Costume").mantle_material
+	if mantle: mantle.set_shader_parameter("still",game.shoulder.reduced)
 	var dt=game.get_physics_process_delta_time()
 	var travel=hero.position-last_hero_position
 	last_hero_position=hero.position
