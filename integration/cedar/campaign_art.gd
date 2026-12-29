@@ -13,6 +13,7 @@ static func dress(road: Node3D, stage: int, surfaces = null) -> Node3D:
 	if Kit.meshes.is_empty():
 		return null
 	var art = Kit.new()
+	art.biome = stage
 	art.name = "CampaignArt"
 	art.surfaces = surfaces
 	art.hue = Color(TINT[stage])

@@ -104,7 +104,7 @@ func _request(a, action):
 	# A blend cannot advance while the player clock is held for absolute seeks.
 	var started = false
 	if forest and v.anim.has_method("perform") and v.anim.player.has_animation("Cut1"):
-		started = v.anim.perform("Cut3" if action == "ultimate" else clip,0.0,0.0)
+		started = v.anim.perform("Finish" if action == "ultimate" else clip,0.0,0.0)
 	elif is_instance_valid(v.anim):
 		started = v.anim.play(clip)
 	if started:

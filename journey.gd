@@ -4,6 +4,34 @@ const Combat = preload("res://integration/combat/contacts.gd")
 const Legacy = preload("res://world.gd")
 var gfx = preload("res://integration/light/profile.gd").new()
 var selected=0
+var evade_left := 0.
+var evade_delay := 0.
+var evade_vec := Vector3.ZERO
+
+func travel_dash():
+	if fight or panel.visible or journal or evade_delay>0 or is_instance_valid(focus):
+		return
+	evade_vec = direction()
+	if evade_vec.is_zero_approx(): evade_vec=-champion.model.global_basis.z.normalized()
+	evade_left=.3
+	evade_delay=.65
+	champion.dash(evade_vec,evade_left)
+	gfx.field.kick(player.position,evade_vec)
+	shoulder.dash()
+	play_sound(0)
+
+func travel_velocity(v: Vector3,dt: float):
+	if evade_left<=0: return v
+	var step=minf(dt,evade_left)
+	evade_left-=step
+	return evade_vec*12.*step/dt
+
+func fit_hero():
+	shoulder.height_m=champion.height_m
+	var shape=player.get_node("CollisionShape3D")
+	shape.shape.height=champion.height_m
+	shape.position.y=champion.height_m*.5
+
 var guardian
 var champion = preload("res://integration/cast/actor.gd").new()
 var fight
@@ -35,7 +63,7 @@ func _ready():
 		sky.environment = gfx.env
 	gfx.day_seconds = 0
 	gfx.golden_hour(8)
-	gfx.set_quality(get_tree().get_meta("journey_quality",0 if get_tree().get_meta("low",true) else 2))
+	gfx.set_quality(get_tree().get_meta("journey_quality",get_tree().get_meta("road_quality",2)))
 	camera.top_level = true
 	camera.fov = 60
 	camera.near = .08
@@ -45,6 +73,8 @@ func _ready():
 	if not champion.equip("Ren",gfx.quality<2):
 		push_error("Ren requires Godot asset import")
 		return
+	fit_hero()
+	champion.play("Draw")
 	var factory = Legacy.new()
 	gfx.ground_contact(player)
 	for i in 4: samples.append(factory.make_sound(i))
@@ -116,6 +146,29 @@ func axis(a,b):
 func direction():
 	return Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,yaw)
 
+func guide_wind():
+	var here=current(player.position)
+	var goal=journey.data.stage
+	if fight:
+		gfx.field.guide(PackedVector3Array([enemy.body.position]))
+		return
+	var dest=center(goal)+Vector3(0,0,-31 if goal!=8 else 0)
+	if here!=goal:
+		# Route to the next open crossing of the 3x3 grid, even if the destination is parked.
+		var diff=center(goal)-center(here)
+		var along=Vector3(signf(diff.x),0,0) if absf(diff.x)>0 else Vector3(0,0,signf(diff.z))
+		dest=center(here)+along*39.
+	var nav=player.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(nav)==0:
+		notify("The path is loading. Press T again.")
+		return
+	var path=NavigationServer3D.map_get_path(nav,player.position,dest,true)
+	if path.is_empty():
+		notify("No open path")
+		return
+	gfx.field.guide(path)
+	notify("Wind • "+NAMES[goal])
+
 func _input(event):
 	if event is InputEventJoypadMotion:
 		pad.motion(event)
@@ -156,10 +209,18 @@ func _input(event):
 				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 				get_tree().change_scene_to_file("res://world.tscn")
 			return
+		KEY_T:
+			if not panel.visible: guide_wind()
+			return
+		KEY_F10:
+			notify(gfx.climate.toggle_film(gfx))
+			return
 		KEY_F2:
 			gfx.set_quality((int(gfx.quality)+1)%4)
+			champion.detail(gfx.quality<2)
+			if fight: guardian.detail(gfx.quality<2)
 			get_tree().set_meta("journey_quality",int(gfx.quality))
-			notify("Graphics   "+["Low","Medium","High","Ultra"][gfx.quality])
+			notify("Graphics   "+["Performance","Balanced","High","Ultra"][gfx.quality])
 			return
 		KEY_F4:
 			notify("Weather   "+gfx.climate.cycle(gfx))
@@ -175,13 +236,17 @@ func _input(event):
 			KEY_C: fight.act(hero,"counter")
 			KEY_L: fight.switch_target(hero,0 if hero.target else 1)
 		return
-	command(event.keycode)
+	if event.keycode==KEY_SPACE:
+		travel_dash()
+		return
+	if evade_left<=0: command(event.keycode)
 
 func command(key):
 	if fight: return
 	if not panel.visible and key>=KEY_1 and key<=KEY_8 and not is_instance_valid(focus):
 		var index=key-KEY_1
 		if champion.equip(champion.ROSTER[index],gfx.quality<2):
+			fit_hero()
 			selected=index
 			notify(champion.ROSTER[index]+"   /   "+Combat.Elements.NAMES[champion.ROSTER[index]])
 		return
@@ -197,6 +262,7 @@ func command(key):
 	super(key)
 
 func start_duel(id,location):
+	evade_left=0.
 	focus=null
 	journal=false
 	arena_center=location
@@ -220,6 +286,7 @@ func start_duel(id,location):
 	body.add_child(guardian)
 	guardian.rotation.y=PI
 	guardian.equip(BOSSES[id],gfx.quality<2)
+	guardian.play("Draw")
 	gfx.ground_contact(body)
 	fight.boss_phase_changed.connect(phase_change)
 	fight.animation_requested.connect(animate)
@@ -252,10 +319,10 @@ func animate(actor,action):
 		return
 	var clips={"light":"Light","heavy":"Heavy","counter":"Combo","skill":"Cast","ultimate":hero.id+"Ultimate","dodge":"RollForward","block":"Block","stagger":"Stagger","death":"Death"}
 	if action=="dodge":
-		var local=player.basis.inverse()*hero.direction
-		if absf(local.x)>absf(local.z):
-			clips.dodge="DodgeRight" if local.x>0 else "DodgeLeft"
-		elif local.z>0: clips.dodge="RollBack"
+		champion.dash(hero.direction,hero.roll)
+		gfx.field.kick(player.position,hero.direction)
+		shoulder.dash()
+		return
 	if clips.has(action): champion.play(clips[action])
 
 func effect(actor,event):
@@ -312,6 +379,7 @@ func _physics_process(dt):
 	if not panel.visible and look!=Vector2.ZERO:
 		if not fight or not hero.target: yaw -= look.x
 		pitch = clampf(pitch+look.y,.04,.8)
+	evade_delay=maxf(0.,evade_delay-dt)
 	var origin=player.position
 	var v=direction()
 	if not fight:
@@ -320,8 +388,8 @@ func _physics_process(dt):
 		champion.global_rotation.y=heading
 		super(dt)
 		if not panel.visible:
-			hud.text+="\n"+champion.ROSTER[selected]+"    1–8 Switch    F2 Graphics    Esc Title"
-		if v.length_squared()>.01 and not panel.visible:
+			hud.text+="\n"+champion.ROSTER[selected]+"    1–8 Switch    T Wind    F10 Film    F2 Graphics    Esc Title"
+		if v.length_squared()>.01 and not panel.visible and evade_left<=0:
 			champion.global_rotation.y=atan2(v.x,v.z)
 	else:
 		tick_world(dt)
@@ -340,23 +408,17 @@ func _physics_process(dt):
 		warnings()
 		hud.text="%s   /   %s    HP %d    %s\n%s    HP %d     Stamina %d     Charge %d\nLMB / RMB Attack    F Guard    C Counter    Space Dodge    Q Skill    R Ultimate    Esc Retreat" % [enemy.id,form,enemy.hp,enemy.move,hero.id,hero.hp,hero.stamina,hero.charge]
 		if fight.finished: end_duel(hero.hp>0 and enemy.hp<=0)
-	var clip=champion.player.current_animation
-	if (not fight or hero.move=="") and (clip in champion.LOOPS or not champion.player.is_playing()):
-		var next="Idle" if panel.visible or v==Vector3.ZERO else ("Sprint" if Input.is_key_pressed(KEY_SHIFT) and not fight else "Jog")
-		if champion.forest:
-			var delta_pos=player.position-origin
-			delta_pos.y=0
-			var speed=delta_pos.length()/maxf(dt,.0001)
-			next="Walk" if speed>.1 and not panel.visible else "Idle"
-			# Match the planted foot to travel, without changing attack playback.
-			if next=="Walk" and clip=="Walk":
-				champion.update_walk_speed(speed,dt)
-		if clip!=next: champion.play(next)
+	var speed=player.position.distance_to(origin)/maxf(dt,.0001)
+	if not fight or hero.move=="":
+		champion.locomotion(speed if not panel.visible and speed<18 else 0.,dt)
+	shoulder.running=not fight and speed>6.4 and speed<11.
+	gfx.field.track(player.global_position,hero.roll>0 if fight else evade_left>0,current(player.position))
 	gfx.hour=journey.data.hour
 	gfx.cinematic.region=current(player.position)
 	gfx.focus(shoulder.length_m+5,shoulder.tracking and not shoulder.reduced)
 	gfx.climate.reduced = shoulder.reduced
-	if champion.mantle_material: champion.mantle_material.set_shader_parameter("still",shoulder.reduced)
+	champion.wind(gfx,shoulder.reduced)
+	if fight: guardian.wind(gfx,shoulder.reduced)
 	orbit(dt)
 
 func snapshot(tag):

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "adapter_base": "f75396b7d44ff3fe3ad61bb020c0fbf0cdfc91d6",
   "host": "res://integration/cast/actor.gd",
   "root_motion": false,
@@ -33,20 +33,20 @@
     "Heavy": "Cut3",
     "PerfectParry": "Parry",
     "Block": "Parry",
-    "RollForward": "Dodge",
-    "RollBack": "Dodge",
-    "DodgeLeft": "Dodge",
-    "DodgeRight": "Dodge",
+    "RollForward": "Dash0",
+    "RollBack": "Dash4",
+    "DodgeLeft": "Dash6",
+    "DodgeRight": "Dash2",
     "Stagger": "Hit",
-    "Jog": "Walk",
-    "Sprint": "Walk",
-    "Draw": "Recovery",
-    "Victory": "Recovery",
+    "Jog": "Jog",
+    "Sprint": "Sprint",
+    "Draw": "Draw",
+    "Victory": "Sheathe",
     "Revive": "Recovery",
-    "Death": "Hit",
+    "Death": "Fall",
     "Cast": "Cut2",
-    "Transform": "Recovery",
-    "*Ultimate": "Cut3"
+    "Transform": "Rise",
+    "*Ultimate": "Finish"
   },
   "light_chain": [
     "Light",
@@ -127,388 +127,473 @@
       "loop": true,
       "stride_m": 0.46,
       "step_m": 0.23
+    },
+    "Brake": {
+      "seconds": 0.33333,
+      "loop": false
+    },
+    "Dash0": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash1": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash2": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash3": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash4": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash5": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash6": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Dash7": {
+      "seconds": 0.4,
+      "loop": false
+    },
+    "Draw": {
+      "seconds": 0.8,
+      "loop": false
+    },
+    "Fall": {
+      "seconds": 1.1,
+      "loop": false
+    },
+    "Finish": {
+      "seconds": 1.2,
+      "loop": false
+    },
+    "Jog": {
+      "seconds": 0.6,
+      "loop": true
+    },
+    "Rise": {
+      "seconds": 1,
+      "loop": false
+    },
+    "Sheathe": {
+      "seconds": 0.86667,
+      "loop": false
+    },
+    "Sprint": {
+      "seconds": 0.5,
+      "loop": true
     }
   },
   "assets": [
     {
       "name": "Akio",
       "lod": "high",
-      "source": "assets/characters/forest/Akio.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Akio.glb",
-      "sha256": "d1eff2c9069db40942f6e36e9d58f83e1709c25136fe7e4b82ed96683c52ea33",
-      "atlas_px": 1024,
-      "vertices": 36657,
-      "triangles": 57380
+      "sha256": "e11d890761a9016130c1ce3f9d60526b3d9bc664aec2252ba99018c7aed529de",
+      "atlas_px": 2048,
+      "vertices": 41591,
+      "triangles": 63828
     },
     {
       "name": "Akio",
       "lod": "low",
-      "source": "assets/characters/forest/Akio_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Akio_low.glb",
-      "sha256": "521fb847e0ca883400d5f130b0d872e853a22dccd0d7b94529bc5de6ea5d1057",
+      "sha256": "797b3aa71d66454f7b287ce1b2394511ec8dcaf5d8daa70da1917c59d3ba020a",
       "atlas_px": 512,
-      "vertices": 23257,
-      "triangles": 35624
+      "vertices": 25286,
+      "triangles": 37608
     },
     {
       "name": "Aya",
       "lod": "high",
-      "source": "assets/characters/forest/Aya.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Aya.glb",
-      "sha256": "a103fbbd21a81d5e31b768f962ca27fb7cffe4d77e99751783e970a5f80d1801",
-      "atlas_px": 1024,
-      "vertices": 38668,
-      "triangles": 60708
+      "sha256": "28b44b13fa3a303d0027dbc0534d9a1aa07a98cd215f1ab718682bcef930c3b1",
+      "atlas_px": 2048,
+      "vertices": 42543,
+      "triangles": 65508
     },
     {
       "name": "Aya",
       "lod": "low",
-      "source": "assets/characters/forest/Aya_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Aya_low.glb",
-      "sha256": "583fd04c03d4d787972b997d9f15d970914726826786a088dbcdd4a742d51c0c",
+      "sha256": "f1c20ad2a9ab9e9154fb59c204a41efa6064bbcc4ba333f68fe74054413373ae",
       "atlas_px": 512,
-      "vertices": 24037,
-      "triangles": 36744
+      "vertices": 25569,
+      "triangles": 38088
     },
     {
       "name": "Daichi",
       "lod": "high",
-      "source": "assets/characters/forest/Daichi.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Daichi.glb",
-      "sha256": "9fbf9f2682a325aaec05abf04cc8512c91613bef388e010024a8041b62c94624",
-      "atlas_px": 1024,
-      "vertices": 37166,
-      "triangles": 57908
+      "sha256": "5b543514a78b38b22dffef92a967f3ba46ad6a6d751fa034dbb9177891a4a2b5",
+      "atlas_px": 2048,
+      "vertices": 42092,
+      "triangles": 64356
     },
     {
       "name": "Daichi",
       "lod": "low",
-      "source": "assets/characters/forest/Daichi_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Daichi_low.glb",
-      "sha256": "4db5661ec1250eccb4eef9e316b7e83fa67048d7c459c06a63d747fe7db1540f",
+      "sha256": "8aed7684ce682a1ccee3aa5b68e3577fc9ce35a9d1f862a8879c194a0841d15b",
       "atlas_px": 512,
-      "vertices": 23465,
-      "triangles": 35792
+      "vertices": 25492,
+      "triangles": 37776
     },
     {
       "name": "Goro",
       "lod": "high",
-      "source": "assets/characters/forest/Goro.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Goro.glb",
-      "sha256": "d8467da83546d95d438d4dd55fa93a0a053e6e846df0ac2a3b97f48185da8798",
-      "atlas_px": 1024,
-      "vertices": 37611,
-      "triangles": 58628
+      "sha256": "c675e4f5d1e84f02b7e032cd8139ed839c3e0346734433eb62bac905b5ec4e4a",
+      "atlas_px": 2048,
+      "vertices": 42543,
+      "triangles": 65076
     },
     {
       "name": "Goro",
       "lod": "low",
-      "source": "assets/characters/forest/Goro_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Goro_low.glb",
-      "sha256": "456b189bea68a76e0b5e610fa4b1a82150d5bbd9080e4e900435329e666acb98",
+      "sha256": "bb80bd234b9dd1ceeb90288bdb42dd9b80a9b9a12e04c022b8f0e50ea416b2d8",
       "atlas_px": 512,
-      "vertices": 23639,
-      "triangles": 36032
+      "vertices": 25666,
+      "triangles": 38016
     },
     {
       "name": "Hana",
       "lod": "high",
-      "source": "assets/characters/forest/Hana.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Hana.glb",
-      "sha256": "d5c011fdfbbd80a9bf8cd2b35fda0b885ce1613e923338d133b87573e2ef16be",
-      "atlas_px": 1024,
-      "vertices": 38668,
-      "triangles": 60708
+      "sha256": "bf1f813ba260ee23930b404ee49d59f7309154c389a7760f60a40081aef30f3b",
+      "atlas_px": 2048,
+      "vertices": 42543,
+      "triangles": 65508
     },
     {
       "name": "Hana",
       "lod": "low",
-      "source": "assets/characters/forest/Hana_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Hana_low.glb",
-      "sha256": "df8e208884c032b2390f3a992d9558e4c45a8025659dcc364b57c3b11759abe0",
+      "sha256": "e59442ff5a1d7c9d97a540c11f9bc83ec37444451f50abc231e0d64b3eb0c445",
       "atlas_px": 512,
-      "vertices": 24037,
-      "triangles": 36744
+      "vertices": 25569,
+      "triangles": 38088
     },
     {
       "name": "Ibara",
       "lod": "high",
-      "source": "assets/characters/forest/Ibara.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Ibara.glb",
-      "sha256": "ea0ecd5971517405dca73b6bd977608a277f49c00a0b22da20b2aa82fcb60761",
-      "atlas_px": 1024,
-      "vertices": 40152,
-      "triangles": 62788
+      "sha256": "efce46ebf76e5bb759eb55f3360191b8530cf7e82f0b419985a73ebe77223a5e",
+      "atlas_px": 2048,
+      "vertices": 48026,
+      "triangles": 72580
     },
     {
       "name": "Ibara",
       "lod": "low",
-      "source": "assets/characters/forest/Ibara_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Ibara_low.glb",
-      "sha256": "fa70e2e63d1f4aa38e549b06c7b3521afc6647ca32b76ba42f37202b8b7ccb03",
+      "sha256": "7eb75d2ee22aa602523ac75f7013309d84dfbc64174e148ac01e189ace2a09f6",
       "atlas_px": 512,
-      "vertices": 24563,
-      "triangles": 37320
+      "vertices": 27822,
+      "triangles": 40272
     },
     {
       "name": "Kagami",
       "lod": "high",
-      "source": "assets/characters/forest/Kagami.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Kagami.glb",
-      "sha256": "759f679f1b9949c946aebea7f5e98527884ad0d9c4175a42d938c8629f8b78b3",
-      "atlas_px": 1024,
-      "vertices": 38434,
-      "triangles": 59748
+      "sha256": "e60ca14ef72a6e1325d6b9502c213b4cce2fe0f7678a7d86b4cdedca9a4acd9c",
+      "atlas_px": 2048,
+      "vertices": 46308,
+      "triangles": 69540
     },
     {
       "name": "Kagami",
       "lod": "low",
-      "source": "assets/characters/forest/Kagami_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Kagami_low.glb",
-      "sha256": "f68bcf96cdf5b0435b507e1b50e1e154aa805394e3c7ec2bdd22fded6f45ec06",
+      "sha256": "791c68fb335794f337ce20d336093c2703d66eff63df90dbad76dd2aab045aa5",
       "atlas_px": 512,
-      "vertices": 23841,
-      "triangles": 36168
+      "vertices": 27100,
+      "triangles": 39120
     },
     {
       "name": "Kuroha",
       "lod": "high",
-      "source": "assets/characters/forest/Kuroha.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Kuroha.glb",
-      "sha256": "fc2c930c177812ff21202873bc14e8a1d896e61b3637c2fe77cfbfca833c5232",
-      "atlas_px": 1024,
-      "vertices": 39226,
-      "triangles": 61044
+      "sha256": "60922017a0a4bdd7412d5b544d947979e8a99c0eca494663585e16c38907c43b",
+      "atlas_px": 2048,
+      "vertices": 47100,
+      "triangles": 70836
     },
     {
       "name": "Kuroha",
       "lod": "low",
-      "source": "assets/characters/forest/Kuroha_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Kuroha_low.glb",
-      "sha256": "00fc70258f5b49a535d2f9f8934435daeeecb99a986bab1443873ec6de695f3d",
+      "sha256": "9dd9c7be21a4db9dd69406cb52b4b52ebe4b8e1ba11ea0a2cffc93e4a11c49bd",
       "atlas_px": 512,
-      "vertices": 24341,
-      "triangles": 36892
+      "vertices": 27600,
+      "triangles": 39844
     },
     {
       "name": "Nuime",
       "lod": "high",
-      "source": "assets/characters/forest/Nuime.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Nuime.glb",
-      "sha256": "9d2da6791a073f019d5916bbad8c4ab68ca0d4cd7620b93b7c8ad0724551c36f",
-      "atlas_px": 1024,
-      "vertices": 39788,
-      "triangles": 62356
+      "sha256": "6cf31e395c0a15be3657496d7d51e1d6dea6f96afeef11cb1a59b0443f23f014",
+      "atlas_px": 2048,
+      "vertices": 47662,
+      "triangles": 72148
     },
     {
       "name": "Nuime",
       "lod": "low",
-      "source": "assets/characters/forest/Nuime_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Nuime_low.glb",
-      "sha256": "cf4d6e6c9a445e1358323af81f18c40052c87aa1d0117a4e69b8d590dcd299b1",
+      "sha256": "d70a5b27b78876b3963051c06e0c76318745c7bcb31d42d601f00fb895e82767",
       "atlas_px": 512,
-      "vertices": 24642,
-      "triangles": 37528
+      "vertices": 27901,
+      "triangles": 40480
     },
     {
       "name": "Ren",
       "lod": "high",
-      "source": "assets/characters/forest/Ren.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Ren.glb",
-      "sha256": "5b191be9f77a7a4dbcf3c0d9d881c98bb05898646f74043c38553a5a3326a745",
-      "atlas_px": 1024,
-      "vertices": 35922,
-      "triangles": 56228
+      "sha256": "f63810732a73dc9cd9b182c57f5539502c3252021dc06210f84573dbf4e450c8",
+      "atlas_px": 2048,
+      "vertices": 40848,
+      "triangles": 62676
     },
     {
       "name": "Ren",
       "lod": "low",
-      "source": "assets/characters/forest/Ren_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Ren_low.glb",
-      "sha256": "8bd8cd87066dec6a37fea735db0d45b81abc9ee36bbe30727cf0d8770c1e6574",
+      "sha256": "23ebf1fd1ecee361860ac726e3f2abef0708e94e64a35dca7a6cacbdeae87534",
       "atlas_px": 512,
-      "vertices": 23001,
-      "triangles": 35288
+      "vertices": 25028,
+      "triangles": 37272
     },
     {
       "name": "Rengan",
       "lod": "high",
-      "source": "assets/characters/forest/Rengan.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Rengan.glb",
-      "sha256": "b4ef1db793dddf9a584bd9d5a4be329ef11b6b6d34f1f81546aab8daf488283d",
-      "atlas_px": 1024,
-      "vertices": 37243,
-      "triangles": 58196
+      "sha256": "b4e39fd0f090522fdda3340f9f84d7bd5ba556fe1d02c0f8fdd3da109fdcd285",
+      "atlas_px": 2048,
+      "vertices": 45121,
+      "triangles": 67988
     },
     {
       "name": "Rengan",
       "lod": "low",
-      "source": "assets/characters/forest/Rengan_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Rengan_low.glb",
-      "sha256": "f6746cd744e8bc612308931ef239eb1e56efa196c5df2f22e77236917ab733f0",
+      "sha256": "ab2c042844b72b07106bc045cfd7362d0d63dc1ac8321278495d2253286eabf1",
       "atlas_px": 512,
-      "vertices": 23714,
-      "triangles": 36240
+      "vertices": 26973,
+      "triangles": 39192
     },
     {
       "name": "Ronin",
       "lod": "high",
-      "source": "assets/characters/forest/Ronin.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Ronin.glb",
-      "sha256": "0c682c6febf22e9f2db1d86d813cd88d938d8a32e4b6e5934b274c53f44fcc59",
-      "atlas_px": 1024,
-      "vertices": 37086,
-      "triangles": 57956
+      "sha256": "e4baa451d953838aece20af8546f3bcd594a59d69b541ec402e95167f48d91a5",
+      "atlas_px": 2048,
+      "vertices": 41342,
+      "triangles": 63644
     },
     {
       "name": "Ronin",
       "lod": "low",
-      "source": "assets/characters/forest/Ronin_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Ronin_low.glb",
-      "sha256": "29de558ad5332ddbfac70d7b20f8864a91fcf61886a8be746c48ed5e45fea828",
+      "sha256": "3b76e2de0bed855c48811cc95bbd5c193cd21807e8fa88bf9757456bb4e843bc",
       "atlas_px": 512,
-      "vertices": 23430,
-      "triangles": 35804
+      "vertices": 25177,
+      "triangles": 37568
     },
     {
       "name": "Sakuya",
       "lod": "high",
-      "source": "assets/characters/forest/Sakuya.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Sakuya.glb",
-      "sha256": "0ed29182db0f4c32acd879321906f7d4b9b470f4a629295522e022496b50d194",
-      "atlas_px": 1024,
-      "vertices": 41176,
-      "triangles": 64228
+      "sha256": "f013960a6b253036235b059a2563921ace515d8894b351d10f1b44875747be77",
+      "atlas_px": 2048,
+      "vertices": 49050,
+      "triangles": 74020
     },
     {
       "name": "Sakuya",
       "lod": "low",
-      "source": "assets/characters/forest/Sakuya_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Sakuya_low.glb",
-      "sha256": "9e86394118d24bb3963ff1f49510ed72a29505f118d12186ceced41227ff7e5d",
+      "sha256": "19b32329996c8b2cc25249be7b972567d9b4aa9172047ee58b36eab478b35929",
       "atlas_px": 512,
-      "vertices": 24873,
-      "triangles": 37624
+      "vertices": 28132,
+      "triangles": 40576
     },
     {
       "name": "Sentry",
       "lod": "high",
-      "source": "assets/characters/forest/Sentry.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Sentry.glb",
-      "sha256": "db97b2e9f18ed79254e7fad5050715d03d338f9ae8f9848fae2fecf99c324613",
-      "atlas_px": 1024,
-      "vertices": 35538,
-      "triangles": 55796
+      "sha256": "b43b9e1a117ef1326f5c698de22c7b9f2ff010b08831852c4492f96b8b9003e5",
+      "atlas_px": 2048,
+      "vertices": 39794,
+      "triangles": 61484
     },
     {
       "name": "Sentry",
       "lod": "low",
-      "source": "assets/characters/forest/Sentry_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Sentry_low.glb",
-      "sha256": "26d3e62d0ef40fb1570782f934dfa2af284f077ca32450f6b8cef59938fc1458",
+      "sha256": "1033a970fe962fc2614f0928a3620610bb5d751f0d52c83059d4725f8e0f8676",
       "atlas_px": 512,
-      "vertices": 23060,
-      "triangles": 35496
+      "vertices": 24807,
+      "triangles": 37260
     },
     {
       "name": "Shion",
       "lod": "high",
-      "source": "assets/characters/forest/Shion.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Shion.glb",
-      "sha256": "91e386c38f0ab5f7b38e23339d0c4eb2d638d9ea6648f595208ccb73ea5342b3",
-      "atlas_px": 1024,
-      "vertices": 40519,
-      "triangles": 63508
+      "sha256": "77c7553d85f662c0b22e38401c0f7759bbbbc3927380dea7fdab4af6815dd070",
+      "atlas_px": 2048,
+      "vertices": 48401,
+      "triangles": 73300
     },
     {
       "name": "Shion",
       "lod": "low",
-      "source": "assets/characters/forest/Shion_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Shion_low.glb",
-      "sha256": "e2de38a187fab59d90c56623d74a9005868a7d001d22eb36494aea7368140e75",
+      "sha256": "8e670252a4b6501530c97e5bf2d75ca6e1eb7045dd885aa190e95e0a5d241a47",
       "atlas_px": 512,
-      "vertices": 24894,
-      "triangles": 37864
+      "vertices": 28157,
+      "triangles": 40816
     },
     {
       "name": "Sora",
       "lod": "high",
-      "source": "assets/characters/forest/Sora.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Sora.glb",
-      "sha256": "6a57ff67377952bb53d7a54ac628b5999ee705183d9f94aa94871203b82def32",
-      "atlas_px": 1024,
-      "vertices": 37090,
-      "triangles": 57956
+      "sha256": "6583815907ec2f5497421a639d16cc788ebeb51b933e10244d1edde775f7cf2d",
+      "atlas_px": 2048,
+      "vertices": 42016,
+      "triangles": 64404
     },
     {
       "name": "Sora",
       "lod": "low",
-      "source": "assets/characters/forest/Sora_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Sora_low.glb",
-      "sha256": "7283c4fcc59654c754948df4de118c51e4ff171e1f5dae1164c01499cdf0fac5",
+      "sha256": "ca30b833bde8bb0fb1646de7967370f9b433455ba018ebef431c03462a5ed2c1",
       "atlas_px": 512,
-      "vertices": 23434,
-      "triangles": 35804
+      "vertices": 25461,
+      "triangles": 37788
     },
     {
       "name": "Suzu",
       "lod": "high",
-      "source": "assets/characters/forest/Suzu.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Suzu.glb",
-      "sha256": "b015d5d636ca1bf4ac43953aac5d61134fe39f9a804b952dcd2fe4454891c81b",
-      "atlas_px": 1024,
-      "vertices": 38668,
-      "triangles": 60708
+      "sha256": "85fcc3e63f5932f69932c576019cf71e536477ee12d0f71bd767a601c7bf9a1e",
+      "atlas_px": 2048,
+      "vertices": 45491,
+      "triangles": 68852
     },
     {
       "name": "Suzu",
       "lod": "low",
-      "source": "assets/characters/forest/Suzu_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Suzu_low.glb",
-      "sha256": "27951e1ad4303141133273d3e638dadeea0fa62076f42adf9ee7b3783228fd68",
+      "sha256": "d9bd673bc86c4f9a306a3a8e60272f5618612212f519b4b0a878d76d6de0b62a",
       "atlas_px": 512,
-      "vertices": 24037,
-      "triangles": 36744
+      "vertices": 26801,
+      "triangles": 39056
     },
     {
       "name": "Warden",
       "lod": "high",
-      "source": "assets/characters/forest/Warden.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Warden.glb",
-      "sha256": "94002d2cdcfae0d10a899b4729d74e0accb53befdbd65b3f956b99af60d94ad7",
-      "atlas_px": 1024,
-      "vertices": 37243,
-      "triangles": 58196
+      "sha256": "4cbadf43fd3872b22264ad0bf731da2d73762ea8d2ea64e41d6ef9f4770910ab",
+      "atlas_px": 2048,
+      "vertices": 41505,
+      "triangles": 63884
     },
     {
       "name": "Warden",
       "lod": "low",
-      "source": "assets/characters/forest/Warden_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Warden_low.glb",
-      "sha256": "07448b274215279f53081d5a4c6d2c4e5bc1e61792620a204bf5e2257f0b0209",
+      "sha256": "c7c44b6c5bc89ed1b8c04fac168825c8b65dc93ad6f3a90333a58df4b8e3c3f2",
       "atlas_px": 512,
-      "vertices": 23714,
-      "triangles": 36240
+      "vertices": 25463,
+      "triangles": 38004
     },
     {
       "name": "Yuki",
       "lod": "high",
-      "source": "assets/characters/forest/Yuki.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Yuki.glb",
-      "sha256": "c87b54a8f6db117996ba3aace598b2f172adfd9a55f31d72a670764508eed5e1",
-      "atlas_px": 1024,
-      "vertices": 40156,
-      "triangles": 62788
+      "sha256": "993ccc57f29135f30249750f5720b8d8291ddb102914471fd1364635b958a00f",
+      "atlas_px": 2048,
+      "vertices": 44031,
+      "triangles": 67588
     },
     {
       "name": "Yuki",
       "lod": "low",
-      "source": "assets/characters/forest/Yuki_low.glb",
+      "source": "blender/human/forest.py",
       "destination": "integration/cast/Yuki_low.glb",
-      "sha256": "4fe8c9d13c3c2706f071b880987854fa36295eb4420a267f1a8c6ce7abdc2acb",
+      "sha256": "507e21f50fcec04f7ce74f8b2a7e692a68269d1c123d3bb5ebb45f38cc57eac2",
       "atlas_px": 512,
-      "vertices": 24567,
-      "triangles": 37320
+      "vertices": 26099,
+      "triangles": 38664
     }
-  ]
+  ],
+  "body_height_m": {
+    "Ren": 1.94,
+    "Aya": 1.84,
+    "Sora": 1.89,
+    "Goro": 2.02,
+    "Daichi": 1.98,
+    "Hana": 1.82,
+    "Yuki": 1.87,
+    "Akio": 1.96,
+    "Sentry": 1.79,
+    "Warden": 1.98,
+    "Ronin": 1.87,
+    "Kuroha": 1.98,
+    "Suzu": 1.9,
+    "Ibara": 1.93,
+    "Kagami": 1.96,
+    "Nuime": 1.91,
+    "Sakuya": 1.92,
+    "Rengan": 2.04,
+    "Shion": 2.02
+  }
 }

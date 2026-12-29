@@ -3,6 +3,17 @@ extends RefCounted
 const LOOKS = ["Golden rain", "Lantern night", "Clear dawn", "Regional"]
 const LANTERN = preload("res://integration/rain/Waylight.glb")
 var mode := 0
+var mono := false
+var blur := 0.
+var inside := 0.
+
+func toggle_film(gfx):
+	mono=not mono
+	gfx.get_tree().set_meta("cinema_bw",mono)
+	lens.material.set_shader_parameter("mono",mono)
+	lens.visible=mono or gfx.screen_level>=2
+	return "Ink film" if mono else "Colour film"
+
 var wet := .82
 var night := 0.0
 var reduced := false
@@ -41,6 +52,7 @@ func install(gfx):
 	lens.material = ShaderMaterial.new()
 	lens.material.shader = preload("res://integration/rain/lens.gdshader")
 	gfx.add_child(lens)
+	if gfx.get_tree().get_meta("cinema_bw",false): toggle_film(gfx)
 	for i in 4:
 		var light = OmniLight3D.new()
 		light.light_color = Color("ff9a43")
@@ -100,7 +112,15 @@ func update(gfx,delta: float,instant := false):
 	slate.set_shader_parameter("wet",wet)
 	slate.set_shader_parameter("rain",gfx.weather if not reduced else 0.)
 	slate.set_shader_parameter("detailed",gfx.screen_level>=2)
-	lens.visible = gfx.screen_level>=2
+	lens.visible = gfx.screen_level>=2 or mono
+	blur=lerpf(blur,1. if gfx.field.surge else 0.,1.-exp(-22.*delta))
+	lens.material.set_shader_parameter("streak",0. if reduced or gfx.combat_active else blur)
+	if gfx.cinematic.forward:
+		var p=gfx.field.origin
+		var local=Vector2(fposmod(p.x+40,80)-40,fposmod(p.z+40,80)-40)
+		var interior=absf(local.x+15)<4.6 and absf(local.y-9)<6. and gfx.field.region in [1,7] and gfx.get_parent().has_method("start_duel")
+		inside=lerpf(inside,1. if interior else 0.,1.-exp(-3.*delta))
+		gfx.env.tonemap_exposure=lerpf(1.02,1.24,night)+.39*inside
 	lens.material.set_shader_parameter("blue",night)
 	lens.material.set_shader_parameter("soft",not reduced)
 	var eye: Vector3 = gfx.view.global_position

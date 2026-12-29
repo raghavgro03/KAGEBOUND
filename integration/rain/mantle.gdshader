@@ -1,12 +1,19 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform bool still;
+uniform vec2 draft;
+uniform float pace;
 void vertex(){
 	float t=UV.y;
 	float x=UV.x-.5;
 	float phase=still ? 0. : TIME*3.2;
 	float pleat=sin(x*27.+t*1.3)*.013+sin(x*54.)*.004;
 	VERTEX.x*=.93+.22*t;
+	if(!still){
+		VERTEX.x+=t*t*(draft.x*.085+.045*sin(phase*2.-5.*t));
+		VERTEX.z+=t*t*(pace*.27+draft.y*.036);
+		VERTEX.y+=t*t*pace*.16;
+	}
 	VERTEX.x+=t*t*(.08+.066*sin(phase-5.*t));
 	VERTEX.z+=pleat-.19*x*x-.105*exp(-t*24.)+.17*t*t+.047*t*sin(phase-t*7.+x*3.);
 	VERTEX.y-=.075*abs(x)+.028*t*sin(x*11.);

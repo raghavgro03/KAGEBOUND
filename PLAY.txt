@@ -1,16 +1,23 @@
 KAGEBOUND   /   ECLIPSE TRIALS
-Golden Rain edition • Desktop prototype
+Cinematic Wind edition • Desktop prototype
 
 Extract the whole folder. Keep KAGEBOUND.pck beside the executable.
 On Linux x86-64 run ./KAGEBOUND.x86_64 from the extracted folder.
 If the executable bit was lost, run chmod +x KAGEBOUND.x86_64 first.
-On Windows x64 open KAGEBOUND.exe. A desktop OpenGL 3.3 driver is required.
+On Windows x64 open KAGEBOUND.exe. The default Forward+ renderer
+needs a modern Vulkan driver. If it fails to start, run Compatibility.bat on
+Windows or ./Compatibility.sh on Linux to try desktop OpenGL 3.3.
 
 Enter starts or resumes the road trials. J enters the open world.
 Move with WASD, sprint with Shift, aim with the mouse and zoom with the wheel.
 Left-click to slash. Use F to parry, Space to dodge and Q or R for arts.
 Switch heroes with 1–8. E interacts. M shows the map. Esc pauses the road
 or leaves the open world. F5 saves and F9 loads in the open world.
+
+Space or gamepad B dashes in your movement direction. On the road it
+costs 18 spirit. In a duel it costs 20 stamina. While exploring, wait
+0.65 seconds between dashes. T sends a four-second gust toward your goal.
+F7 toggles camera focus. F10 switches between colour and monochrome film.
 
 F4 cycles through four lighting and weather settings.
   Golden rain     Low sun, mist and rain over reflective stone
@@ -19,7 +26,10 @@ F4 cycles through four lighting and weather settings.
   Regional        Day and night follow the clock. Rain depends on the region.
 The lighting override changes the view only. Villagers keep their schedules.
 
-F2 switches quality. Performance mode reduces render resolution, rain and
+F2 cycles Performance, Balanced, High and Ultra. Start with High.
+High and Ultra on Forward+ add volumetric fog, ambient occlusion, reflections
+and optional focus blur outside combat. Ultra adds indirect lighting.
+Performance mode reduces render resolution, rain and
 local lights, and disables dynamic shadows and the lens pass. Try it first
 on integrated graphics. F3 toggles sound. F6 reduces camera and cloth motion.
 C recenters the road camera. V recenters the open-world view.

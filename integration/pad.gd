@@ -36,6 +36,7 @@ static func button(event: InputEventJoypadButton, title: bool, journey: bool):
 		JOY_BUTTON_LEFT_STICK: KEY_L if journey else KEY_F7,
 		JOY_BUTTON_DPAD_LEFT: KEY_1,
 		JOY_BUTTON_DPAD_RIGHT: KEY_2,
+		JOY_BUTTON_DPAD_UP: KEY_T,
 		JOY_BUTTON_BACK: KEY_M
 	}.get(event.button_index)
 	if code:

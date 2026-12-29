@@ -74,8 +74,9 @@ func equip(i):
    var color=mat.duplicate()
    color.albedo_color=Color(palette[mat.resource_name])
    body.set_surface_override_material(k,color)
- hero.scale=Vector3(1.22,1.07,1.14) if i in [2,5] else Vector3.ONE
+ hero.scale=Vector3.ONE
  Presentation.costume(hero,ROSTER[i],lightweight,true)
+ shoulder.height_m=hero.get_node("Costume").height_m
  hud.text=ROSTER[i]+"   /   "+ARTS[i]
 func cast():
  var tint=AURA[chosen]
@@ -94,7 +95,7 @@ func cast():
    e.wait=2
    e.freeze=1.5
   if chosen==3: e.p.position+=(e.p.position-hero.position).normalized()*1.8
- strike([45,36,62,30,35,38,26,39][chosen],5)
+ strike([45,36,62,30,35,38,26,39][chosen],5,true)
 
 func part(root,pos,size,col,roundness=false):
  var p=MeshInstance3D.new()
@@ -326,7 +327,7 @@ func _ready():
  rect(24,656,1232,42,"100f20d9")
  label(42,665,"WASD   Move     Shift   Sprint     LMB   Slash     F   Parry     Space   Dodge     Q / R   Arts     1–8   Switch     E   Talk     M   Map     Esc   Pause",16)
  status_line=label(985,30,"",15)
- quality(get_tree().get_meta("low","Intel" in RenderingServer.get_video_adapter_name() or "--low" in args))
+ apply_preset(get_tree().get_meta("road_quality",0 if "--low" in args or "HD Graphics" in RenderingServer.get_video_adapter_name() else 2))
  menu=TextureRect.new()
  ui.add_child(menu)
  menu.texture=preload("res://title.jpg")
@@ -416,15 +417,36 @@ func cue(n):
  player.play()
 
 func quality(low):
- lightweight=low
- visuals.gfx.set_quality(0 if low else 2)
- sun.shadow_enabled=not low
- get_viewport().scaling_3d_scale=.72 if low else 1.0
- get_tree().set_meta("low",low)
+ apply_preset(0 if low else 2)
+
+func apply_preset(level):
+ lightweight=level==0
+ visuals.gfx.set_quality(level)
+ var actor=hero.get_node_or_null("Costume")
+ if actor: actor.detail(lightweight)
+ for foe in foes:
+  foe.p.get_node("Costume").detail(lightweight)
+ get_tree().set_meta("low",lightweight)
+ get_tree().set_meta("road_quality",level)
  refresh_status()
 
 func refresh_status():
- status_line.text=("F2   Performance" if lightweight else "F2   Quality")+("     F3   Muted" if muted else "     F3   Sound")+"\nF4   "+visuals.gfx.climate.LOOKS[visuals.gfx.climate.mode]
+ var gfx=visuals.gfx
+ status_line.text="F2  "+["Performance","Balanced","High","Ultra"][gfx.quality]+("     F3  Muted" if muted else "     F3  Sound")+"\nF4  "+gfx.climate.LOOKS[gfx.climate.mode]+"\nT  Wind     F10  "+("Colour" if gfx.climate.mono else "Ink film")
+
+func wind_target():
+ var target=Vector3(0,0,-31)
+ if resident.visible and quest<3:
+  target=token.position if quest==1 else resident.position
+ elif not foes.is_empty():
+  var nearest=INF
+  for e in foes:
+   if e.boss and foes.size()>1: continue
+   var gap=e.p.position.distance_squared_to(hero.position)
+   if gap<nearest:
+    nearest=gap
+    target=e.p.position
+ visuals.gfx.field.guide(PackedVector3Array([target]))
 
 func update_cam():
  var threat=null
@@ -461,8 +483,8 @@ func cancel_warning(p):
  if markers.has(p):
   markers[p].queue_free()
   markers.erase(p)
-func strike(dmg,reach):
- visuals.action(hero,["Light","Combo","Heavy"][combo%3])
+func strike(dmg,reach,special=false):
+ if swing<=0 and not special: hero.get_node("Costume").perform(["Light","Combo","Heavy"][combo%3],.34,.045)
  swing=.34
  combo+=1
  effect(hero.position+Vector3.UP*.7,reach,AURA[chosen])
@@ -487,8 +509,11 @@ func strike(dmg,reach):
    tw.tween_property(arc,"scale",Vector3.ONE*.001,.24)
    tw.tween_callback(arc.queue_free)
   if e.hp<=0:
+   if e.boss: visuals.action(hero,"Finish")
    cancel_warning(e.p)
-   e.p.queue_free()
+   visuals.action(e.p,"Death")
+   var fallen=e.p
+   fallen.create_tween().tween_callback(fallen.queue_free).set_delay(1.14)
    foes.erase(e)
  if foes.is_empty():
   frontier=stage+1
@@ -539,7 +564,11 @@ func _input(ev):
    return
  if gallery: return
  if ev is InputEventKey and ev.pressed and not ev.echo:
-  if ev.keycode==KEY_F2: quality(not lightweight)
+  if ev.keycode==KEY_F2: apply_preset((int(visuals.gfx.quality)+1)%4)
+  if ev.keycode==KEY_F10:
+   visuals.gfx.climate.toggle_film(visuals.gfx)
+   refresh_status()
+  if ev.keycode==KEY_T and state=="play": wind_target()
   if ev.keycode==KEY_F4:
    visuals.gfx.climate.cycle(visuals.gfx)
    refresh_status()
@@ -563,6 +592,7 @@ func _input(ev):
    if state in ["won","lost"] or hp<=0:
     get_tree().reload_current_scene()
     return
+   if state=="title": visuals.action(hero,"Draw")
    state="play"
    menu.hide()
    if not auto_run:
@@ -603,10 +633,12 @@ func _input(ev):
     if spirit>=18:
      spirit-=18
      cue(0)
-     visuals.action(hero,"RollForward")
      roll=.24
      dash=move_dir()
      if dash==Vector3.ZERO: dash=Vector3.BACK.rotated(Vector3.UP,yaw)
+     hero.get_node("Costume").dash(dash,roll)
+     visuals.gfx.field.kick(hero.position,dash)
+     shoulder.dash()
    KEY_Q:
     if spirit>=40:
      spirit-=40
@@ -615,7 +647,7 @@ func _input(ev):
      visuals.gfx.burst(hero.position+Vector3.UP,chosen)
    KEY_R:
     if ult>=100:
-     strike(115,9)
+     strike(115,9,true)
      visuals.action(hero,ROSTER[chosen]+"Ultimate")
      ult=0
      hp=mini(100,hp+14)
@@ -651,15 +683,17 @@ func _physics_process(dt):
  time+=dt
  swing=maxf(0,swing-dt)
  charge-=dt
- roll-=dt
+ var dash_dt=minf(roll,dt)
+ roll=maxf(0,roll-dt)
  guard-=dt
  spirit=minf(100,spirit+dt*10)
  var v=move_dir()
  var running=Input.is_key_pressed(KEY_SHIFT) and swing<=0 and guard<=0
  pace=move_toward(pace,7.7 if running else 5.0,dt*16)
- if roll>0: v=dash*3
+ if dash_dt>0: v=dash*3
  var before=hero.position
- hero.position+=v*dt*(5 if roll>0 else pace)
+ hero.position+=v*(dash_dt*5 if dash_dt>0 else dt*pace)
+ shoulder.running=running and v.length_squared()>.01
  hero.position.x=clampf(hero.position.x,-3.85,3.85)
  if hero.position.z < -30.88 and stage<frontier and stage<7:
   travel(1)
@@ -677,7 +711,7 @@ func _physics_process(dt):
   stride+=moved*2.3
   if floori(stride/PI)!=old_step: cue(3)
  token.rotation.y=time*2
- if v.length()>.1 and swing<=0: hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-v.x,-v.z),1-exp(-22*dt))
+ if v.length()>.1 and swing<=0 and dash_dt<=0: hero.rotation.y=lerp_angle(hero.rotation.y,atan2(-v.x,-v.z),1-exp(-22*dt))
  ward-=dt
  var gait=sin(stride)*(.65 if running else .52) if moved>.001 else 0.0
  var cut=sin(swing*9.24)
@@ -966,9 +1000,11 @@ func controls_check():
    assert(cam.position.distance_to(hero.position+Vector3.UP*1.48)>2.59)
  key(KEY_C)
  assert(yaw==0 and pitch==.21)
- var low=lightweight
- key(KEY_F2)
- assert(lightweight!=low and sun.shadow_enabled==low)
+ var start=int(visuals.gfx.quality)
+ for i in 4:
+  key(KEY_F2)
+  assert(int(visuals.gfx.quality)==(start+i+1)%4)
+  assert(sun.shadow_enabled!=lightweight)
  key(KEY_F3)
  assert(muted)
  print("CONTROLS PASS")

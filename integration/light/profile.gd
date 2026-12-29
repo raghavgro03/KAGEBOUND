@@ -1,15 +1,18 @@
 extends "res://integration/light/render_profile.gd"
 ## Drop-in profile for the combined host. The base manager owns the only sky and key.
+var field=preload("res://integration/light/field.gd").new()
 var climate = preload("res://integration/rain/weather.gd").new()
 
 func golden_hour(region := 0) -> void:
 	super(region)
 	if not climate.lens:
+		add_child(field)
 		climate.install(self)
 
 func _process(delta: float) -> void:
 	if cinematic and is_instance_valid(view) and climate.lens:
 		climate.update(self, delta)
+		field.tick(self,delta)
 	super(delta)
 
 func _init() -> void:
@@ -21,10 +24,14 @@ func _init() -> void:
 	var canopy := tree_material(Color.WHITE)
 	canopy.set_shader_parameter("instance_tint", true)
 	surfaces["canopy"] = canopy
+	var silver=ShaderMaterial.new()
+	silver.shader=preload("res://integration/light/silver.gdshader")
+	surfaces["Silver"]=silver
+	crowns.append(weakref(silver))
 
 func set_quality(level: int) -> void:
 	super(level)
-	if climate.lens: climate.lens.visible = screen_level >= 2
+	if climate.lens: climate.lens.visible = screen_level >= 2 or climate.mono
 	if is_inside_tree():
 		get_tree().set_meta("cedar_detail",quality)
 		get_tree().call_group("cedar_quality","apply_detail",quality)
@@ -34,7 +41,17 @@ func set_quality(level: int) -> void:
 func focus(distance_m: float, enabled: bool) -> void:
 	# Journey owns fight. The legacy road is continuously combat-capable.
 	var host := get_parent()
-	set_combat_active(not host.has_method("start_duel") or host.get("fight") != null)
+	if host.has_method("start_duel"):
+		set_combat_active(host.get("fight") != null)
+	else:
+		var world=host.get_parent()
+		var active=false
+		if world and world.has_method("wind_target"):
+			for e in world.foes:
+				if e.p.position.distance_squared_to(world.hero.position)<30.25:
+					active=true
+					break
+		set_combat_active(active)
 	set_focus(distance_m, enabled)
 
 func bind(camera: Camera3D, key: DirectionalLight3D) -> void:

@@ -20,6 +20,7 @@ static func road(game,region,id):
 # Replace visual children only. Static bodies, nav meshes and markers stay intact.
 static func tile(region,tint,surfaces):
 	var kit = attach(region,tint)
+	kit.biome=region.index
 	kit.surfaces = surfaces
 	var wear = ["75614e","b18764","847843","93b1c8","86574a","896985","b9a17c","665165","a27a58"]
 	var road_material = region.palette["bba084"]

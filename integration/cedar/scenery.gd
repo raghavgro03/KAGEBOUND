@@ -6,6 +6,8 @@ static var finishes := {}
 var batches := {}
 var pending := []
 var surfaces
+var biome := 0
+const LEAF = ["cc3820","bc6227","7a9a47","a3bfbd","d68121","be75a9","ebaf20","82232a","d73718"]
 var hue: Color
 var max_batch_us := 0
 
@@ -37,6 +39,9 @@ func set_range(group: MultiMeshInstance3D):
 
 	# Hysteresis only at the outer cull boundary. The near/far swap
 	# keeps zero margin so paired meshes never overlap or leave gaps.
+	if key=="Silver":
+		group.visibility_range_end=[13.,22.,32.,44.][detail]
+		group.multimesh.visible_instance_count=int(group.multimesh.instance_count*[.18,.44,.78,1.][detail])
 	group.visibility_range_end_margin = 0.0 if lod==0 else (0.75 if key in ["Sedge","Track"] else 1.5)
 
 func surface(key,part):
@@ -63,7 +68,7 @@ static func finish(key):
 		m.vertex_color_use_as_albedo = true
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		m.roughness = .21 if key in ["Falls","Deck"] else .88
-		if key in ["Cedar","CedarFar","Hall","Bark","BarkFar","Torii","Deck"]:
+		if key in ["Cedar","CedarFar","Hall","Bark","BarkFar","Torii","Deck","Fence","Lookout","Lamp","Roof","RoofFar","Crag","Ridge","Bell","Isle","Bamboo"]:
 			weather(m)
 			m.uv1_world_triplanar = false
 			m.uv1_scale = Vector3(2.5,.105,2.5) if key!="Deck" else Vector3(.105,2.5,2.5)
@@ -85,7 +90,7 @@ func plant(p,h):
 	var size = Vector3(1,h/5.4,1)
 	var yaw = sin(p.x+p.z)*5
 	put("Bark",p,size,yaw)
-	put("Spray",p,size,yaw,hue.lightened(.065*(1+sin(p.z))))
+	put("Spray",p,size,yaw,Color("ffb622" if biome in [0,4,8] and cos(p.z*1.3)>0.55 else LEAF[biome]).lightened(.035*(1+sin(p.z))))
 	put("Sedge",p,size*1.65,yaw,Color("61723e"))
 
 func home(p,yaw):
@@ -130,7 +135,7 @@ func emit_batch(id):
 		group.set_meta("piece",key)
 		group.set_meta("lod",choices.find(part) if far else -1)
 		set_range(group)
-		if part in ["Sedge","Track","Distant","Falls"]:
+		if part in ["Sedge","Track","Distant","Falls","Silver"]:
 			group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(group)
 	batches.erase(id)
@@ -161,6 +166,29 @@ static func weather(m: StandardMaterial3D):
 func regional(id: int, road: bool):
 	# Elevated and lateral accents only. The center strip stays open.
 	verge(id,road)
+	var rng=RandomNumberGenerator.new()
+	rng.seed=1549+id
+	for side in [-1,1]:
+		var verge_x=4.74 if road else 2.8
+		var thick=id in [0,4,6,8]
+		for j in (340 if thick else 135):
+			var z=rng.randf_range(-29.,10. if road else 34.)
+			if not road and (absf(z+19.)<4. or absf(z)<3.): continue
+			var x=side*(verge_x+rng.randf_range(0,2.6 if road else 4.8))
+			if absf(sin(x*1.3+z*.34))<.2: continue
+			var h=rng.randf_range(.56,1.15)*(.87+.22*cos(.64*z))
+			put("Silver",Vector3(x,0,z),Vector3(h,h,h),rng.randf()*TAU)
+		if id in [0,1,4,6,7,8]:
+			put("Lookout",Vector3(side*18.,0,-23. if road else -26.),Vector3.ONE*(1.26 if id==7 else .85),side*.23)
+		for j in 4:
+			put("Fence",Vector3(side*(6.8 if road else 8.),0,-13.+j*5.6),Vector3.ONE,PI/2)
+		if id in [4,6,8]:
+			for j in 6:
+				plant(Vector3(side*(13.+sin(j)),0.,-14.+4*j),6.+cos(j))
+		if id==7:
+			for j in 4:
+				put("Hall",Vector3(side*16.,0,-12.+j*6.),Vector3(.65,1.1,.72),PI/2)
+				put("Roof",Vector3(side*16.,2.,-12.+j*6.),Vector3(.9,.84,1.),PI/2)
 	# Break up the straight verge with staggered low clumps below eye level.
 	for side in [-1,1]:
 		for j in 9:

@@ -68,7 +68,7 @@ func run():
 						var tip: Transform3D = actor.socket_world("Tip")
 						if i==0 and clip=="Idle":
 							var h: float = actor.socket_world("Head").origin.y
-							check(h>1.48 and h<1.76 and tip.origin.z<grip.origin.z,"scale or facing")
+							check(absf(h-(actor.height_m-.23))<.045 and tip.origin.z<grip.origin.z,"scale or facing")
 						check(absf(grip.basis.determinant()-1)<.001 and absf(tip.origin.distance_to(grip.origin)-.922)<.002,"blade frame")
 						for side in [".R",".L"]:
 							var socket := grip if side==".R" else off

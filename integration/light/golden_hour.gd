@@ -41,6 +41,23 @@ func install(gfx) -> void:
 	update(gfx)
 
 func configure(gfx) -> void:
+	var high = forward and gfx.screen_level>=2
+	if forward:
+		gfx.view.get_viewport().screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA if high else Viewport.SCREEN_SPACE_AA_DISABLED
+	var env: Environment = gfx.env
+	env.volumetric_fog_enabled=high
+	env.volumetric_fog_length=55.
+	env.volumetric_fog_detail_spread=1.65
+	env.volumetric_fog_anisotropy=.68
+	env.volumetric_fog_ambient_inject=.28
+	env.volumetric_fog_sky_affect=.16
+	env.ssr_enabled=high
+	env.ssr_max_steps=48 if gfx.screen_level==3 else 24
+	env.ssil_enabled=forward and gfx.screen_level==3
+	env.ssil_radius=1.6
+	env.ssil_intensity=.92
+	gfx.sun.light_volumetric_fog_energy=1.45
+	last_weather=-1.
 	gfx.env.ssao_enabled = forward and gfx.screen_level >= 2
 	gfx.env.glow_enabled = gfx.screen_level >= 2
 	gfx.env.glow_intensity = .23 + maxf(0.,last_night)*.17
@@ -66,10 +83,16 @@ func update(gfx) -> void:
 	env.ambient_light_energy = lerpf(.69,.49,night)
 	env.fog_density = .009 + wet*.009 + night*.007
 	env.fog_light_color = Color("ffd698").lerp(Color(TINT[region]),.23).lerp(Color("b6bfce"),wet*.39).lerp(Color("324c76"),night)
+	if env.volumetric_fog_enabled:
+		env.fog_density*=.64
+		env.volumetric_fog_density=.006+.005*wet
+		env.volumetric_fog_albedo=Color("fff1d5").lerp(Color("8cb5eb"),night)
 	env.fog_sun_scatter = lerpf(.24,.075,night)
 	env.adjustment_contrast = 1.055
 	env.adjustment_saturation = 1.07
 	env.glow_intensity = .23 + night*.17
+	env.tonemap_exposure=lerpf(1.02,1.24,night) if forward else 1.
+	env.fog_height_density=.075
 	sky_material.set_shader_parameter("night",night)
 	sky_material.set_shader_parameter("ray",ray)
 	sky_material.set_shader_parameter("mist",env.fog_light_color)

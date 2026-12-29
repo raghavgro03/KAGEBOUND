@@ -1,6 +1,14 @@
 extends RefCounted
 
 # Presentation only. Never write to the gameplay heading or lock target.
+var height_m := 1.80
+var running := false
+var surge := 0.
+var pull := 0.
+
+func dash():
+	if not reduced: surge=1.
+
 var sensitivity = .0026
 var reduced = false
 var tracking = false
@@ -37,7 +45,10 @@ func impact(strength = 1.0):
 		phase = 0.0
 
 func follow(camera:Camera3D, actor:Node3D, yaw:float, pitch:float, zoom:float, dt:float, road:bool, threat:Node3D=null):
-	var anchor = actor.global_position+Vector3.UP*1.55
+	surge = move_toward(surge,0.,dt*3.6)
+	pull = lerpf(pull,0. if reduced else ((.35 if running else 0.)+.18*sin(PI*surge)),1-exp(-10*dt))
+	zoom+=pull
+	var anchor = actor.global_position+Vector3.UP*(height_m-.25)
 	var heading = yaw
 	if threat and tracking:
 		var diff = actor.global_position-threat.global_position
@@ -80,5 +91,5 @@ func follow(camera:Camera3D, actor:Node3D, yaw:float, pitch:float, zoom:float, d
 	if length_m<.8:
 		aim = anchor-back*2-Vector3.UP*.35
 	camera.look_at(aim,Vector3.UP)
-	camera.fov = lerpf(camera.fov,65 if threat else 59,blend)
+	camera.fov = lerpf(camera.fov,(65 if threat else 59)+pull*8.,blend)
 	initialized = true

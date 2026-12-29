@@ -24,7 +24,7 @@ func run():
 	for foe in main.foes:
 		var cast = foe.p.get_node("Costume")
 		assert(cast.rig.get_bone_count()==57 and cast.play("Transform"))
-		assert(cast.player.assigned_animation=="Recovery")
+		assert(cast.player.assigned_animation=="Rise")
 	var art=main.land.get_child(0).get_node("CampaignArt")
 	for low in [true,false]:
 		main.quality(low)

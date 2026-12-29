@@ -81,19 +81,17 @@ func update(game):
 	gfx.climate.reduced = game.shoulder.reduced
 	gfx.focus(game.shoulder.length_m+4,game.shoulder.tracking and not game.shoulder.reduced)
 	var hero = game.hero
-	var mantle = hero.get_node("Costume").mantle_material
-	if mantle: mantle.set_shader_parameter("still",game.shoulder.reduced)
+	var actor = hero.get_node("Costume")
 	var dt=game.get_physics_process_delta_time()
 	var travel=hero.position-last_hero_position
 	last_hero_position=hero.position
-	travel.y=0
-	var speed=travel.length()/dt
-	var moving=speed>.1 and speed<20 and game.move_dir().length_squared()>.01
-	gait(hero,moving,Input.is_key_pressed(KEY_SHIFT))
-	if moving:
-		hero.get_node("Costume").update_walk_speed(speed,dt)
+	var speed=travel.slide(Vector3.UP).length()/dt
+	actor.locomotion(speed if speed<20 and (game.roll>0 or game.move_dir().length_squared()>.01) else 0.,dt)
+	actor.wind(gfx,game.shoulder.reduced)
+	gfx.field.track(hero.global_position,game.roll>0,game.stage)
 	for foe in game.foes:
 		var body = foe.p
+		body.get_node("Costume").wind(gfx,game.shoulder.reduced)
 		var distance = body.position.distance_to(hero.position)
 		var active = game.foes.size()==1 if foe.boss else distance<10
 		if foe.wind>0 and not body.has_meta("winding"):

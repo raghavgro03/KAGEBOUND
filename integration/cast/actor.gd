@@ -3,12 +3,72 @@ extends "res://animations/animation_manager.gd"
 # The forest rig faces -Z. Keep the original +Z manager interface for both hosts.
 const MOTIONS = {
 	"Light":"Cut1","Heavy":"Cut3","Combo":"Cut2","PerfectParry":"Parry",
-	"RollForward":"Dodge","RollBack":"Dodge","DodgeLeft":"Dodge","DodgeRight":"Dodge",
-	"Stagger":"Hit","Block":"Parry","Jog":"Walk","Sprint":"Walk",
-	"Draw":"Recovery","Victory":"Recovery","Revive":"Recovery","Death":"Hit",
-	"Cast":"Cut2","Transform":"Recovery"
+	"RollForward":"Dash0","RollBack":"Dash4","DodgeLeft":"Dash6","DodgeRight":"Dash2",
+	"Stagger":"Hit","Block":"Parry",
+	"Victory":"Sheathe","Revive":"Recovery","Death":"Fall",
+	"Cast":"Cut2","Transform":"Rise"
 }
 var forest = false
+var height_m := 1.8
+static var heights: Dictionary = {}
+var speed_now := 0.0
+
+# Rig forward is -Z in the mesh frame, after both adapter turns.
+func dash(direction: Vector3, seconds: float):
+	var local := model.global_basis.orthonormalized().inverse()*direction
+	var slice := posmod(roundi(atan2(local.x,-local.z)*4.0/PI),8)
+	perform("Dash%d"%slice,seconds,.034)
+
+func locomotion(speed: float, dt: float):
+	if not forest or not player or player.speed_scale<=0:
+		return
+	speed_now=speed
+	var clip = player.current_animation
+	if player.is_playing() and clip not in LOOPS and not (clip=="Brake" and speed>.25):
+		return
+	var next = "Idle" if speed<.15 else ("Walk" if speed<2.2 else ("Jog" if speed<6.4 else "Sprint"))
+	if next=="Idle" and clip=="Sprint":
+		perform("Brake",.24,.09)
+		return
+	if clip!=next or not player.is_playing():
+		var phase=player.current_animation_position/player.current_animation_length if clip in ["Walk","Jog","Sprint"] else 0.
+		player.play(next,.13)
+		if next!="Idle" and phase>0: player.seek(player.current_animation_length*phase,true)
+	if next=="Walk":
+		update_walk_speed(speed,dt)
+	elif next!="Idle":
+		var rate=clampf(speed/(5. if next=="Jog" else 8.6),.66,1.32)
+		player.play(next,0.,rate)
+
+func wind(field, reduced):
+	if tailoring: tailoring.set_shader_parameter("rain",field.weather)
+	if not mantle_material: return
+	var local = global_basis.inverse()*Vector3(field.wind_direction.x,0,field.wind_direction.y)
+	mantle_material.set_shader_parameter("still",reduced)
+	mantle_material.set_shader_parameter("draft",Vector2(local.x,-local.z)*field.last_speed)
+	mantle_material.set_shader_parameter("pace",clampf(speed_now/9.,0.,1.))
+
+var outfit := ""
+var simplified := false
+var transformed := false
+
+# Both GLBs use the same bind poses. Swap only the skinned surface so a
+# quality change cannot reset a combo, dash, hit stop or attachment socket.
+func detail(low: bool):
+	if not forest or simplified == low: return
+	var scene = load("res://integration/cast/%s%s.glb"%[outfit,"_low" if low else ""]) as PackedScene
+	if not scene: return
+	var source=scene.instantiate()
+	var donor=source.find_children("*","MeshInstance3D",true,false)[0]
+	var body=rig.find_children("*","MeshInstance3D",true,false)[0]
+	body.mesh=donor.mesh
+	body.skin=donor.skin
+	source.free()
+	simplified=low
+	body.material_override=null
+	tailoring=null
+	if not low: dress(outfit)
+
 var wear_kasa := false
 var mantle_material: ShaderMaterial
 
@@ -23,17 +83,27 @@ func equip(character:String,low:=false) -> bool:
 		player.animation_finished.disconnect(_finished)
 		remove_child(model)
 		model.queue_free()
+	if heights.is_empty():
+		heights=preload("res://integration/cast/forest_manifest.json").data.body_height_m
+	outfit=character
+	simplified=low
+	transformed=false
+	height_m=heights.get(character,1.8)
 	model = scene.instantiate()
 	add_child(model)
 	model.rotation.y += PI
 	player = model.find_children("*","AnimationPlayer",true,false)[0]
 	rig = model.find_children("*","Skeleton3D",true,false)[0]
+	tailoring=null
+	if not low: dress(character)
 	if wear_kasa and rig.find_bone("Head") >= 0:
 		var socket = BoneAttachment3D.new()
 		socket.name = "KasaSocket"
 		rig.add_child(socket)
 		socket.bone_name = "Head"
-		socket.add_child(preload("res://integration/rain/RainKasa.glb").instantiate())
+		if character not in ["Goro","Akio"]:
+			socket.add_child(preload("res://integration/rain/RainKasa.glb").instantiate())
+		rig.add_child(preload("res://integration/cast/plant.gd").new())
 		add_mantle()
 	player.animation_finished.connect(_finished)
 	for clip in LOOPS:
@@ -42,9 +112,12 @@ func equip(character:String,low:=false) -> bool:
 	return play("Idle")
 
 func play(clip:StringName) -> bool:
+	if clip=="Transform":
+		transformed=true
+		if tailoring: tailoring.set_shader_parameter("fury",1.)
 	if not forest:
 		return super.play(clip)
-	var key = "Cut3" if String(clip).ends_with("Ultimate") else MOTIONS.get(clip,clip)
+	var key = "Finish" if String(clip).ends_with("Ultimate") else MOTIONS.get(clip,clip)
 	if not player.has_animation(key):
 		return false
 	previous = -1
@@ -68,7 +141,7 @@ func perform(clip: StringName, seconds := 0.0, blend := 0.30) -> bool:
 func socket_world(socket: StringName) -> Transform3D:
 	if rig:
 		if socket == &"Scabbard":
-			return preload("res://integration/cast/forest_sockets.gd").scabbard_world(rig)
+			return preload("res://integration/cast/forest_sockets.gd").scabbard_world(rig,height_m)
 		var index := rig.find_bone(socket)
 		if index >= 0:
 			return rig.global_transform * rig.get_bone_global_pose(index)
@@ -121,3 +194,18 @@ func add_mantle():
 	cloth.position = Vector3(0,-.124,.244)
 	cloth.extra_cull_margin = .45
 	socket.add_child(cloth)
+
+var tailoring: ShaderMaterial
+func dress(character):
+	var body=rig.find_children("*","MeshInstance3D",true,false)[0]
+	var original=body.mesh.surface_get_material(0)
+	tailoring=ShaderMaterial.new()
+	tailoring.shader=preload("res://integration/cast/silk.gdshader")
+	tailoring.set_shader_parameter("dye",original.albedo_texture)
+	tailoring.set_shader_parameter("relief",original.normal_texture)
+	tailoring.set_shader_parameter("orm",original.roughness_texture)
+	tailoring.set_shader_parameter("weave",preload("res://integration/cast/weave.png"))
+	var index=posmod(ROSTER.find(character),8)
+	tailoring.set_shader_parameter("aura",Color(["9863ff","51f6ff","ff702b","6affba","90ddff","ff9052","ff69a5","ffca5c"][index]))
+	tailoring.set_shader_parameter("fury",1. if transformed else 0.)
+	body.material_override=tailoring

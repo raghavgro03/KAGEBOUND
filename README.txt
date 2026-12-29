@@ -1,4 +1,4 @@
-KAGEBOUND   |   ECLIPSE TRIALS   |   Golden Rain prototype
+KAGEBOUND   |   ECLIPSE TRIALS   |   Cinematic Wind prototype
 Run ./Launch.sh with Godot 4.7.2. Enter starts or resumes. Esc pauses or exits.
 Use WASD and mouse look. Left click for a three-hit sequence. Space dodges.
 F parries before impact. Red is health, blue spirit, gold ultimate charge.
@@ -43,9 +43,9 @@ concurrent changes and review changes before merging shared files.
 
 0.4 controls
 Hold Shift to sprint. Scroll to zoom. C faces north and resets the camera.
-F2 switches between native resolution with shadows and 72% 3D resolution
-without shadows. The HUD stays at native resolution. Performance mode is
-the default on Intel adapters. Pass --low to request it on other hardware.
+F2 cycles Performance, Balanced, High and Ultra. Use F6 for reduced motion.
+F7 toggles focus. F10 toggles monochrome. T guides you toward the objective.
+Space or gamepad B triggers an eight-direction dash on both routes.
 F3 toggles sound. These settings last for the session.
 ./Launch.sh -- --benchmark runs a short village orbit test on a graphical
 desktop. It freezes simulation and measures 60 frames after 12 warmup
