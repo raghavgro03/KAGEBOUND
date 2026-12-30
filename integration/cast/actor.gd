@@ -55,6 +55,12 @@ func roam(speed: float, dt: float):
 	if player.is_playing() and current not in FREE_LOOPS:
 		return
 	var next = "RoamIdle" if speed<.15 else ("RoamWalk" if speed<2.5 else ("RoamJog" if speed<6.7 else "RoamSprint"))
+	# Different entry/exit thresholds keep uneven ground and stick jitter
+	# from restarting the blend every frame at a gait boundary.
+	if current=="RoamIdle" and speed<.22: next="RoamIdle"
+	if current=="RoamWalk" and speed>=.10 and speed<2.72: next="RoamWalk"
+	if current=="RoamJog" and speed>=2.28 and speed<7.: next="RoamJog"
+	if current=="RoamSprint" and speed>=6.34: next="RoamSprint"
 	var gait_speed = {"RoamWalk":1.6,"RoamJog":5.,"RoamSprint":9.}.get(next,0.)
 	var cadence=clampf(speed/gait_speed,.60,1.38) if gait_speed>0. else 1.
 	if current!=next or not player.is_playing():
