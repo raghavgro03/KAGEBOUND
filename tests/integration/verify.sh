@@ -14,6 +14,7 @@ run_case "CAMERA PASS" -s tests/integration/camera.gd
 run_case "FREE GAITS PASS" --quit-after 180 -s tests/integration/gaits.gd
 run_case "LAN DEPTHS PASS" --quit-after 500 -s tests/integration/depths.gd
 run_case "KINETICS PASS" --quit-after 350 -s tests/integration/kinetics.gd
+run_case "FOOTING PASS" --quit-after 160 -s tests/integration/footing.gd
 run_case "OPEN WORLD PASS" --quit-after 500 -s tests/integration/realm.gd
 run_case "WEATHER PASS" --quit-after 120 -s tests/integration/weather.gd
 run_case "WIND PASS" --quit-after 400 -s tests/integration/wind.gd
