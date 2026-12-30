@@ -38,8 +38,8 @@ func run():
 		if games[0].party.received>1 and games[1].party.received>1: break
 	for i in 2:
 		var g=games[i]
-		assert(g.party.received>0 and g.party.avatar.visible)
-		assert(g.party.avatar.outfit==g.champion.ROSTER[1-i])
+		assert(g.party.received>0 and g.party.allies.values()[0].avatar.visible)
+		assert(g.party.allies.values()[0].avatar.outfit==g.champion.ROSTER[1-i])
 		g.player.position=g.room.global_position+g.room.SITES[i]+Vector3(0,.08,1.6)
 		g.command(KEY_E)
 	for n in 60:
