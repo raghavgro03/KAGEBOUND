@@ -268,6 +268,7 @@ func apply_wind() -> void:
 	last_direction = wind_direction
 	last_storm = weather
 	var speed := minf(2, wind_strength * (1 + weather))
+	if is_inside_tree(): get_tree().set_meta("kage_breeze",speed)
 	for mat in [surfaces.water, surfaces.foliage]:
 		set_air(mat, speed)
 	for i in range(crowns.size()-1,-1,-1):

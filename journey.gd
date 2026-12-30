@@ -8,6 +8,9 @@ var guardian
 var champion = preload("res://integration/cast/actor.gd").new()
 var fight
 var feedback
+var sunset
+var ending
+var ink_enabled := true
 var hero
 var enemy
 var arena_center: Vector3
@@ -92,7 +95,10 @@ func play_sound(index):
 	sound.play()
 
 func orbit(dt=1.0/60):
-	shoulder.follow(camera,player,yaw,pitch,zoom,dt,false,enemy.body if fight else null)
+	var view_yaw = yaw
+	if sunset and not shoulder.reduced and hero.target and hero.move=="" and enemy.move=="":
+		view_yaw += .23*(1.-smoothstep(0.,.8,sunset.arrival))
+	shoulder.follow(camera,player,view_yaw,pitch,zoom,dt,false,enemy.body if fight else null)
 	champion.visible = shoulder.length_m>.82
 
 var pad = preload("res://integration/pad.gd").new()
@@ -107,6 +113,14 @@ func direction():
 	return Vector3(axis(KEY_D,KEY_A),0,axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,yaw)
 
 func _input(event):
+	if is_instance_valid(ending) and event.is_pressed():
+		ending.queue_free()
+		ending = null
+		if event is InputEventKey and event.keycode==KEY_ESCAPE: return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_F8:
+		ink_enabled = not ink_enabled
+		notify("Ink finish "+("on" if ink_enabled else "off"))
+		return
 	if event is InputEventJoypadMotion:
 		pad.motion(event)
 		return
@@ -222,6 +236,10 @@ func start_duel(id,location):
 	fight.switch_target(hero)
 	champion.play("Draw")
 	guardian.play("Draw")
+	if id==0 and DisplayServer.get_name()!="headless":
+		sunset = preload("res://integration/duel/sunset.gd").new()
+		add_child(sunset)
+		sunset.install(self)
 
 func phase_change(actor,phase,title):
 	form=title
@@ -255,6 +273,10 @@ func effect(actor,event):
 	elif event in ["light","heavy"]: play_sound(0)
 
 func end_duel(won):
+	if sunset:
+		if won and ink_enabled and not shoulder.reduced: ending = sunset.finish()
+		sunset.restore()
+		sunset = null
 	feedback.unregister(hero)
 	feedback.unregister(enemy)
 	feedback = null
@@ -343,6 +365,9 @@ func _physics_process(dt):
 	gfx.focus(shoulder.length_m+5,shoulder.tracking and not shoulder.reduced)
 	gfx.set_weather(.76 if current(player.position) in [1,2,7] else 0)
 	orbit(dt)
+	if sunset:
+		sunset.arrival += dt
+		sunset.sync()
 
 func snapshot(tag):
 	await RenderingServer.frame_post_draw

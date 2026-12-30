@@ -10,7 +10,8 @@ const AURAS = ["65edff","53f7ce","ff602c","acf2ae","a6caff","ffaf59","ff89ae","f
 var graphics
 var views := {}
 const MAX_SPARKS = 48
-const MAX_POINTS = 16
+const MAX_POINTS = 36
+const FADE = .25
 const WINDOWS = {"Cut1":Vector2(0.25,0.73),"Cut2":Vector2(0.20,0.75),"Cut3":Vector2(0.31,0.79)}
 var sparks := []
 var spare := []
@@ -134,6 +135,9 @@ func _impact(e):
 		_freeze(v)
 		# A simultaneous block must not shorten a stronger active impact.
 		var duration = lerpf(stop_min,stop_max,e.intensity)
+		if e.outcome=="parry": duration = .09
+		elif e.outcome=="guard_break": duration = .105
+		elif e.action=="heavy": duration = .078
 		if e.outcome == "block": duration *= 0.72
 		v.hold = maxf(v.hold,duration)
 		var force = 1.0 if a == e.target else -0.24
@@ -141,6 +145,15 @@ func _impact(e):
 		if e.outcome == "block": force = 0.35 if a == e.target else -0.76
 		v.kick = a.body.global_basis.inverse() * e.direction * force * e.intensity
 		v.life = 0.18
+	if e.outcome in ["parry","block"] and views.has(e.attacker) and views.has(e.target):
+		var left = views[e.attacker].anim
+		var right = views[e.target].anim
+		if is_instance_valid(left) and is_instance_valid(right) and left.has_method("socket_world") and right.has_method("socket_world"):
+			var pair = Geometry3D.get_closest_points_between_segments(
+				left.socket_world("Weapon").origin,left.socket_world("Tip").origin,
+				right.socket_world("Weapon").origin,right.socket_world("Tip").origin)
+			if pair[0].distance_to(pair[1])<.24:
+				e.position = pair[0].lerp(pair[1],.5)
 	if e.outcome == "parry":
 		if views.has(e.target) and is_instance_valid(views[e.target].anim):
 			var anim = views[e.target].anim
@@ -163,6 +176,12 @@ func _sample(a,v):
 	var t = a.startup if v.phase == "windup" and a.age >= a.startup else a.age
 	var phase = "windup" if t < a.startup else ("contact" if t < a.startup+0.1 else "recovery")
 	var ratio = 0.5 * t / a.startup if t < a.startup else 0.5 + 0.5 * (t-a.startup)/(a.duration-a.startup)
+	# Keep the authored contact at 50 percent and accelerate into it.
+	ratio = clampf(ratio,0,1)
+	if ratio<.5:
+		ratio = .5*pow(2.*ratio,1.45)
+	else:
+		ratio = 1.-.5*pow(2.-2.*ratio,1.45)
 	if v.phase != phase:
 		v.phase = phase
 		clip_phase.emit(a,a.move,phase,ratio)
@@ -201,7 +220,7 @@ func _sample(a,v):
 	sample.basis_at_sample = v.pivot.global_transform
 	sample.end = end
 	sample.grip = grip
-	sample.life = 0.085
+	sample.life = FADE
 	v.trail.append(sample)
 
 func _vertex(point, color):
@@ -237,6 +256,8 @@ func _process(dt):
 			impulse += a.body.global_basis.inverse()*a.direction*sin(PI*a.roll/0.36)*0.85
 		v.pivot.transform = v.rest
 		v.pivot.position += impulse * 0.105
+		if v.hold>0 and not reduced_motion:
+			v.pivot.position.x += sin(v.hold*160.)*.013*minf(v.hold*32.,1.)
 		v.pivot.rotate_x(impulse.z*0.22)
 		v.pivot.rotate_z(-impulse.x*0.22)
 		# Recoil is visual. Move only the newest tip with this pose, leaving history in world space.
@@ -252,18 +273,17 @@ func _process(dt):
 		for i in range(1,v.trail.size()):
 			var p = v.trail[i-1]
 			var q = v.trail[i]
-			var near_p = p.end.lerp(p.grip,p.life*3.5)
-			var near_q = q.end.lerp(q.grip,q.life*3.5)
-			var color = Color("b3faff") if v.action == "counter" else Color("87cefa")
-			if v.cut == 3: color = Color("ffe2ab")
-			color.a = q.life * 10
-			var edge = Color(color,0.03)
-			_vertex(p.end,color)
-			_vertex(q.end,color)
-			_vertex(near_q,edge)
-			_vertex(p.end,color)
-			_vertex(near_q,edge)
-			_vertex(near_p,edge)
+			if p.end.distance_squared_to(q.end)>6.25: continue
+			var fade = smoothstep(0.,FADE,q.life)
+			var color = Color("45aaff") if not a.hostile else Color("ff8b52")
+			if v.action=="counter": color = Color("65efff")
+			var outer = Color(1.,1.,1.,fade)
+			var inner = Color(color,.76*fade)
+			var width = .50*sqrt(fade)
+			var lip_p = p.end.lerp(p.grip,width*.14)
+			var lip_q = q.end.lerp(q.grip,width*.14)
+			_strip(p.end,q.end,lip_p,lip_q,outer,inner)
+			_strip(lip_p,lip_q,p.end.lerp(p.grip,width),q.end.lerp(q.grip,width),inner,Color(color,0.))
 	var camera = get_viewport().get_camera_3d()
 	var axis = camera.global_basis.z if camera else Vector3.BACK
 	for i in range(sparks.size()-1,-1,-1):
@@ -280,3 +300,12 @@ func _process(dt):
 		_vertex(s.p-cross,s.tint)
 		_vertex(s.p-s.v*0.055,Color(s.tint,0.05))
 	if drawing: geometry.surface_end()
+
+
+func _strip(a,b,c,d,outer,inner):
+	_vertex(a,outer)
+	_vertex(b,outer)
+	_vertex(d,inner)
+	_vertex(a,outer)
+	_vertex(d,inner)
+	_vertex(c,inner)

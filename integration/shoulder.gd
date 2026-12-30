@@ -9,11 +9,13 @@ var tilt = .21
 var length_m = 3.0
 var kick = 0.0
 var phase = 0.0
+var noise := FastNoiseLite.new()
 var initialized = false
 var probe = SphereShape3D.new()
 
 func _init():
 	probe.radius = .19
+	noise.frequency = 18.0
 
 func setting(event):
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -74,7 +76,10 @@ func follow(camera:Camera3D, actor:Node3D, yaw:float, pitch:float, zoom:float, d
 	if threat:
 		aim += (threat.global_position-actor.global_position).limit_length(3)*.12
 	phase += dt
-	aim += (right*sin(phase*91)+Vector3.UP*cos(phase*68))*.042*kick
+	if kick>.001 and not reduced:
+		aim += (right*noise.get_noise_1d(phase)+Vector3.UP*noise.get_noise_1d(phase+17.))*.088*kick
+		# Retract inside the already swept arm. Never extend through a wall.
+		arm *= 1.-.027*kick
 	kick *= exp(-17*dt)
 	camera.global_position = anchor+arm
 	if length_m<.8:

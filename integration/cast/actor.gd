@@ -26,6 +26,9 @@ func equip(character:String,low:=false) -> bool:
 	model.rotation.y += PI
 	player = model.find_children("*","AnimationPlayer",true,false)[0]
 	rig = model.find_children("*","Skeleton3D",true,false)[0]
+	var dynamics = preload("res://integration/cast/secondary.gd").new()
+	rig.add_child(dynamics)
+	dynamics.bind(self)
 	player.animation_finished.connect(_finished)
 	for clip in LOOPS:
 		if player.has_animation(clip):
