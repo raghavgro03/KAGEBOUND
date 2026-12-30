@@ -185,6 +185,10 @@ func _process_modification():
 	var r=get_skeleton()
 	if not r or not actor.player or not actor.player.is_playing(): return
 	var clip=actor.player.current_animation
+	var wrists=[]
+	for side in [".R",".L"]:
+		var elbow=r.get_bone_global_pose(ids["Elbow"+side])
+		wrists.append(elbow.affine_inverse()*r.get_bone_global_pose(ids["Hand"+side]))
 	inertialize(r,clip,clampf(get_process_delta_time(),.001,.05))
 	var roaming=clip in actor.FREE_LOOPS
 	var phase=actor.player.current_animation_position/maxf(.001,actor.player.current_animation_length)
@@ -202,6 +206,17 @@ func _process_modification():
 		rotate_joint(r,"Spine",Vector3.RIGHT,(inertia.z*.022-dip-tuck*.15)*scale_motion)
 		rotate_joint(r,"Silk",Vector3.RIGHT,-lag.z*.026*scale_motion)
 		rotate_joint(r,"Hair",Vector3.RIGHT,-inertia.z*.035*scale_motion)
+		# Lead into a turn with the eyes and spread the arms to balance a jump.
+		rotate_joint(r,"Neck",Vector3.UP,actor.bank*1.36*scale_motion)
+		rotate_joint(r,"Head",Vector3.RIGHT,(-.019*lag.y+.55*dip)*scale_motion)
+		for i in 2:
+			var side=[".R",".L"][i]
+			var sign_side=1. if i==0 else -1.
+			rotate_joint(r,"Arm"+side,Vector3.BACK,sign_side*(.4*tuck+.61*dip))
+			rotate_joint(r,"Arm"+side,Vector3.RIGHT,sign_side*(.36*tuck-.2*crouch))
+			rotate_joint(r,"Elbow"+side,Vector3.RIGHT,.26*tuck)
+			# Roaming hands are still parented to Weapon in the imported rig.
+			r.set_bone_global_pose(ids["Hand"+side],r.get_bone_global_pose(ids["Elbow"+side])*wrists[i])
 	for i in LINKS.size():
 		if absf(angles[i])>.0001: rotate_joint(r,LINKS[i],Vector3.RIGHT,angles[i])
 	for i in 2:

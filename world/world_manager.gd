@@ -275,7 +275,9 @@ func tick_world(delta):
 			if point.has_meta("home") and not point.get_meta("stationary",false):
 				var home = point.get_meta("home")
 				var dest = home
-				if d.hour<6 or d.hour>=19:
+				if point.has_meta("patrol"):
+					dest.z+=4.5*sin(d.hour*2.4+tile.index)
+				elif d.hour<6 or d.hour>=19:
 					dest.x += sign(home.x)*1.5
 					dest.z += 1.5
 				elif d.hour>=12 and d.hour<14:
@@ -284,8 +286,8 @@ func tick_world(delta):
 				point.position = point.position.move_toward(dest,delta)
 				var outfit=point.get_node_or_null("Costume")
 				if outfit and outfit.exploring:
-					if dist>.02: outfit.rotation.y=atan2(dest.x-point.position.x,dest.z-point.position.z)
-					else: outfit.rotation.y=-sign(home.x)*PI/2
+					if dist>.02: outfit.rotation.y=lerp_angle(outfit.rotation.y,atan2(dest.x-point.position.x,dest.z-point.position.z),1.-exp(-9.*delta))
+					else: outfit.rotation.y=lerp_angle(outfit.rotation.y,-sign(home.x)*PI/2,1.-exp(-5.*delta))
 					outfit.locomotion(1. if dist>.02 else 0.,delta)
 			elif point.get_meta("kind") in journey.LOOT:
 				point.visible = point.get_meta("kind")+str(tile.index) not in d.taken

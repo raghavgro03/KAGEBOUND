@@ -8,3 +8,8 @@ Move with WASD and mouse. Shift sprints, Alt walks, Space dashes and X jumps out
 Use M for shrines and T for guidance. The roads are peaceful. Walk north across the bridge to Dawnkeep, or west then north for Raven hollow. Enter chambers with E. The current seal has a boss and the others have guards.
 In combat, left and right click attack. F guards or parries, C counters, Q casts, R uses the ultimate, L locks on. Esc retreats.
 F2 cycles graphics, F3 sound, F4 weather, F6 reduced motion, F7 focus and F10 monochrome.
+
+THE DEPTHS   /   Two-player LAN
+At any of the eight marked cave or door entrances, press G to explore. Press E at the west and east altars to lift the gate. Head north to the gold crystal and press E for treasure. Press E again for a solo duel or Esc to leave. Each vault rewards each save once.
+
+On the same trusted private network, start a journey on both PCs. Press F8 on the first PC and choose Host. On the second, press F8, type the host's local IPv4 address and choose Join. Allow UDP 28455 on the private network. Choose Back to game. Meet at the same entrance, both press G and split up to light the seals. Both players must be inside the same dungeon when activating the seals. Loot, NPCs, weather, time, progression and saves are local. Duels are solo. F8 also disconnects via the Disconnect button.

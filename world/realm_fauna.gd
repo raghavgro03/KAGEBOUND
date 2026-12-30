@@ -208,18 +208,19 @@ func make_dragon():
 		pivot=link
 
 func glide(dt):
-	phase+=dt*.21
+	phase+=dt*(.25+.055*cos(phase*2.))
 	# Climb as the orbit passes the treeline on either side of town.
-	position=Vector3(21*sin(phase),10.4+4.7*absf(sin(phase))+1.23*sin(clock*.49),-4.-13.86*cos(phase))
+	position=Vector3(21*sin(phase),11.4+4.1*sin(phase)*sin(phase)+2.*sin(clock*.49),-4.-13.86*cos(phase))
 	rotation.y=atan2(21*cos(phase),13.86*sin(phase))
-	body.rotation.z=-.18*sin(phase+.74)
-	body.rotation.x=-.056*cos(clock*.49)
+	body.rotation.z=-.26-.15*cos(2.*phase)
+	body.rotation.x=-.19*sin(2.*phase)-.16*cos(clock*.49)
 	head.rotation.y=.16*sin(clock*.608)
 	for i in 2:
 		var beat=clock*2.67
+		var flap=.15+.85*smoothstep(-.45,.25,cos(clock*.49))
 		var side=2*i-1
-		arms[i].rotation.z=side*(.108+.348*sin(beat))
-		sails[i].rotation.z=side*(-.132+.451*sin(beat-1.331))
+		arms[i].rotation.z=side*(.108+.48*flap*sin(beat))
+		sails[i].rotation.z=side*(-.132+.55*flap*sin(beat-1.331))
 	for j in links.size():
 		links[j].rotation.y=.118*sin(clock*1.7-j*.54)-.031
 		links[j].rotation.x=.049*cos(clock*1.91-j*.48)

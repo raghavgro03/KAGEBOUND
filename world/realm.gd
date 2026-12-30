@@ -13,6 +13,12 @@ static func populate(tile):
 	var town=Marker3D.new()
 	town.name="Crownlands"
 	tile.add_child(town)
+	var names=["Kiri","Nori","Mira","Chiyo","Sumi","Rika","Tama","Fuyu","Saya"]
+	var guards=["Ryo","Isao","En","Kei","Kaito","Jun","Taro","Zen","Nao"]
+	tile.villager("scout",guards[tile.index]+" • Trail scout",2.6,-19)
+	tile.points.back().set_meta("patrol",true)
+	tile.villager("healer",names[tile.index]+" • Field medic",-2.7,-8.7)
+	if tile.index not in [6,7,8]: Wildlife.soar(town,.65+tile.index*.83)
 	match tile.index:
 		8:
 			castle(tile,town)

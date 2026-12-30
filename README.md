@@ -54,3 +54,9 @@ are built by the scripts in [blender/human](blender/human/).
 - After importing, run `bash check-game.sh` and `bash tests/integration/verify.sh`.
   On a graphical desktop, run `godot --fixed-fps 30 -s tests/integration/weather.gd`
   with a separate user-data directory for test saves and screenshots.
+
+### The Depths and two-player LAN
+
+Press **G** at a cave or door to explore the underground passages. Light the west and east seals, then head north to claim treasure. **E** at the outdoor entrance still takes you straight to a solo duel.
+
+Use **F8** to host or join on a trusted private network over UDP 28455. The game shares player movement, hero selection and dungeon seal activations. Each PC keeps its own inventory, progress, NPCs and combat. See [PLAY.txt](PLAY.txt) for setup.

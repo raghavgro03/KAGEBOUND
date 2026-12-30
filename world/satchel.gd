@@ -52,8 +52,8 @@ func paint():
 	if game.room:
 		ink(262,566,756,110)
 		centered(598,game.room.prompt(game.player.position),21,GOLD)
-		centered(630,game.note if game.timer>0 else "J    Pack     •     Esc    Return to Hana",17)
-		centered(657,"Dawnkeep   /   Royal hall" if game.room.palace else "Hana   /   Guesthouse",15,JADE)
+		centered(630,game.note if game.timer>0 else "J    Pack     •     Esc    Return outside",17)
+		centered(657,game.Hollow.TITLES[game.room.region]+"   /   Depths" if game.room.has_method("light_seal") else "Dawnkeep   /   Royal hall" if game.room.palace else "Hana   /   Guesthouse",15,JADE)
 		return
 	if game.panel.visible:
 		ink(22,22,355,505)
@@ -102,7 +102,7 @@ func paint():
 	if point:
 		var title=point.get_meta("title")
 		if point.get_meta("kind")=="entrance":
-			title="Enter "+title+"    /    Fight "+(game.BOSSES[region] if region==d.stage else "a guard")
+			title=title+"   •   G  Dungeon   /   Duel "+(game.BOSSES[region] if region==d.stage else "a guard")
 		ink(358,543,564,45)
 		centered(573,"E     "+title,19,GOLD)
 	if is_instance_valid(game.focus) and game.focus==point:
@@ -112,7 +112,7 @@ func paint():
 		ink(175,594,930,42)
 		centered(621,game.note,17)
 	ink(71,653,1138,43)
-	centered(681,"Shift  Sprint     Alt  Walk   X  Jump   Space  Dash     E  Interact     T  Wind     J  Pack     M  Map     1–8  Hero     F5  Save     F9  Load     Esc  Menu",16)
+	centered(681,"Shift  Sprint     Alt  Walk   X  Jump   Space  Dash     E  Interact     T  Wind     J  Pack     M  Map     1–8  Hero     F8  LAN    F5/F9  Save/Load     Esc  Menu",16)
 
 func book(j,d):
 	ink(0,0,1280,720,Color("0e1120b0"))

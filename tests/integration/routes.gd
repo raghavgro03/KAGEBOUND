@@ -74,7 +74,15 @@ func run():
 	assert(j.champion.visible and j.shoulder.length_m>2.8)
 	assert(j.find_children("*","Camera3D",true,false).size()==1)
 	assert(j.find_children("*","DirectionalLight3D",true,false).size()==1)
-	assert(j.find_children("*","CanvasLayer",true,false).size()==2)
+	assert(j.find_children("*","CanvasLayer",true,false).size()==3)
+	assert(j.party is CanvasLayer and not j.party.panel.visible)
+	var lan=InputEventKey.new()
+	lan.keycode=KEY_F8
+	lan.pressed=true
+	j._input(lan)
+	assert(j.party.panel.visible)
+	j._input(lan)
+	assert(not j.party.panel.visible)
 	var skies=j.find_children("*","WorldEnvironment",true,false)
 	assert(skies.size()==1 and skies[0].environment==j.camera.environment)
 	assert(j.camera.environment==j.gfx.env)

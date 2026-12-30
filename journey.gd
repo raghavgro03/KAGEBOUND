@@ -12,6 +12,8 @@ var entrance_id := -1
 var threshold := Vector3.ZERO
 var seal_duel := false
 var room
+var party=preload("res://world/party.gd").new()
+const Depths=preload("res://world/depths.gd")
 var confirm_exit := false
 var interface_layer
 const Hollow=preload("res://world/hollows.gd")
@@ -120,6 +122,7 @@ func _ready():
 	if Phone.enabled(): add_child(Phone.new())
 	interface_layer=preload("res://world/satchel.gd").new()
 	add_child(interface_layer)
+	add_child(party)
 	if get_tree().get_meta("resume_realm",false):
 		get_tree().set_meta("resume_realm",false)
 		load_latest()
@@ -216,20 +219,23 @@ func guide_wind():
 	gfx.field.guide(path)
 	notify("Wind • "+NAMES[goal])
 
-func enter_room(point):
-	room=preload("res://world/hearth.gd").new()
+func enter_room(point,deep=false):
+	room=Depths.new() if deep else preload("res://world/hearth.gd").new()
 	add_child(room)
-	room.furnish(point.get_meta("kind")=="hall",point.global_position)
+	room.furnish(point.get_meta("region") if deep else point.get_meta("kind")=="hall",point.global_position)
 	for tile in loaded.values(): tile.hide()
 	gfx.rain.hide()
 	gfx.petals.hide()
 	gfx.field.hide()
 	gfx.field.remaining=0.
 	focus=null
-	player.position=room.global_position+Vector3(0,.08,3.2)
+	player.position=room.global_position+Vector3(0,.08,.7 if deep else 3.2)
 	player.velocity=Vector3.ZERO
 	yaw=0
 	shoulder.initialized=false
+	if deep:
+		notify(Hollow.TITLES[room.region]+"   /   Find both seals")
+		return
 	notify("Dawnkeep   •   Royal hall" if room.palace else "Hana   •   Guesthouse")
 
 func leave_room():
@@ -242,12 +248,15 @@ func leave_room():
 	gfx.petals.show()
 	gfx.field.show()
 	shoulder.initialized=false
-	notify("Hana Village")
+	notify(NAMES[current(player.position)])
 
 func room_step(dt,v):
 	timer-=dt
 	if journal: return
 	var delta=travel_velocity(v*4.,dt)*dt
+	if room is Depths:
+		player.position=room.global_position+room.move_local(player.position-room.global_position,delta)
+		return
 	var local=player.position-room.global_position+delta
 	player.position=room.global_position+local.clamp(Vector3(-3.26,.08,-3.48),Vector3(3.26,.08,6.6))
 
@@ -256,6 +265,12 @@ func title():
 	get_tree().change_scene_to_file("res://realm.tscn")
 
 func _input(event):
+	if event is InputEventKey and event.pressed and not event.echo and not confirm_exit and not fight:
+		if event.keycode==KEY_F8 or (party.panel.visible and event.keycode==KEY_ESCAPE):
+			party.toggle()
+			get_viewport().set_input_as_handled()
+			return
+	if party.panel.visible: return
 	if event is InputEventJoypadMotion:
 		pad.motion(event)
 		return
@@ -355,6 +370,11 @@ func command(key):
 	if journal and key not in [KEY_J,KEY_F5,KEY_C,KEY_B,KEY_I,KEY_H,KEY_M]: return
 	if not panel.visible and key>=KEY_1 and key<=KEY_8 and not is_instance_valid(focus):
 		switch_hero(key-KEY_1)
+		return
+	if key==KEY_G and not room and not panel.visible:
+		var gate=nearby()
+		if gate and gate.get_meta("kind")=="entrance": enter_room(gate,true)
+		else: notify("Press G beside a marked cave or door.")
 		return
 	if key==KEY_E and not panel.visible:
 		var point=nearby()
@@ -517,7 +537,7 @@ func warnings():
 	marker.surface_end()
 
 func _physics_process(dt):
-	if confirm_exit: return
+	if confirm_exit or party.panel.visible: return
 	var look = pad.orbit(dt)*(shoulder.sensitivity/.0026)
 	if not panel.visible and not journal and look!=Vector2.ZERO:
 		if not fight or not hero.target: yaw -= look.x
